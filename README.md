@@ -1,0 +1,49 @@
+# Krikbuzz Live
+
+A mobile-first live cricket match centre for the full-stack assessment. Phase 1 establishes the project layout and local configuration for the planned FastAPI, PostgreSQL and React/TypeScript stack.
+
+## Structure
+
+- `backend/app/` — reserved for API, simulation and WebSocket code.
+- `backend/tests/` — reserved for backend and contract tests.
+- `frontend/src/` — reserved for the web client.
+- `docs/` — Phase 0 contract, assumptions and verification checklist.
+
+## Local configuration
+
+From the project root, run these PowerShell commands to create any missing local settings files while preserving existing values.
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+if (!(Test-Path frontend/.env.local)) { Copy-Item frontend/.env.example frontend/.env.local }
+```
+
+The root `.env` holds server settings. Set `POSTGRES_PASSWORD` to a private, randomly generated URL-safe value before first startup. The example database URL references that variable using Compose/dotenv interpolation. If upgrading a Phase 1 file, add the password and copy the new `DATABASE_URL` line from `.env.example`, preserving other settings. The signing secret and AI provider key can stay empty until their integration phases.
+
+The frontend template uses Vite's public configuration convention. Both origins point to the planned local backend on port 8000. Keep database credentials, signing secrets and provider keys in the server environment. Git ignores both local settings files.
+
+## Local PostgreSQL on Windows
+
+Start Docker Desktop in Linux container mode. From PowerShell in the project root, start PostgreSQL and apply the baseline migration:
+
+```powershell
+docker compose up -d --wait db
+docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U krikbuzz -d krikbuzz -f /migrations/001_baseline.sql
+```
+
+The local database listens on `127.0.0.1:55432`. Connect from a host database client using database and user `krikbuzz` and your local password. The container commands use its local socket. The baseline stores the migration version and its original application time. Running it again preserves that row.
+
+To check storage across container replacement, run:
+
+```powershell
+$query = 'SELECT version, applied_at FROM public.schema_migrations WHERE version = 1'
+$before = docker compose exec -T db psql -XAt -U krikbuzz -d krikbuzz -c $query
+if ($LASTEXITCODE -ne 0 -or !$before) { throw 'Missing baseline row' }
+docker compose up -d --force-recreate --wait db
+if ($LASTEXITCODE -ne 0) { throw 'Database recreation failed' }
+$after = docker compose exec -T db psql -XAt -U krikbuzz -d krikbuzz -c $query
+if ($LASTEXITCODE -ne 0 -or $after -ne $before) { throw 'Persistence check failed' }
+$after
+```
+
+`docker compose down` stops the project and keeps its named volume. Adding `-v` deletes the stored database. PostgreSQL uses `POSTGRES_PASSWORD` when initializing a fresh volume. Changing that value later also requires updating the existing database role password. The bootstrap role is for local development.
