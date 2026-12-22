@@ -4,10 +4,23 @@ A mobile-first live cricket match centre for the full-stack assessment. Phase 1 
 
 ## Structure
 
-- `backend/app/` — reserved for API, simulation and WebSocket code.
-- `backend/tests/` — reserved for backend and contract tests.
+- `backend/app/` — FastAPI application.
+- `backend/tests/` — backend contract tests.
 - `frontend/src/` — reserved for the web client.
 - `docs/` — Phase 0 contract, assumptions and verification checklist.
+
+## Run and test the health endpoint
+
+From the project root in PowerShell with Python 3.12 installed:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements-test.txt
+.\.venv\Scripts\python.exe -m pytest -q backend/tests
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app
+```
+
+In a second terminal, run `curl.exe -i http://127.0.0.1:8000/api/health`. Expect HTTP 200 and `{"status":"ok"}`. The endpoint runs independently of PostgreSQL and local environment files.
 
 ## Local configuration
 

@@ -172,6 +172,13 @@ Update this section after meaningful work. Inspect Git status and source before 
 - The host connection rejected an incorrect password with exit code 2. `git check-ignore -- .env frontend/.env.local` matched both local files and `git ls-files --cached` returned no entries. The local bootstrap user has elevated database privileges. Deployment role permissions, TLS and the broader security review remain open.
 - The sandbox initially denied Docker engine access. Approved local engine access resolved it. No Phase 2 blocker remains. The database is running for local development. Next is Phase 3, the health endpoint.
 
+### 23 December 2026 — Phase 3 health endpoint
+
+- Added `GET /api/health` in `backend/app/main.py` and a contract test in `backend/tests/test_health.py`. The test calls the route with redirects disabled and checks HTTP 200 and equality of the entire JSON object to `{"status": "ok"}`.
+- Added runtime and test dependencies in `backend/requirements.txt` and `backend/requirements-test.txt`. Updated `README.md` with PowerShell setup, test and Uvicorn commands.
+- `git status --short --branch` showed a clean starting tree on `main`. `python --version` reported 3.12.10. The installed packages matched the direct dependency pins. `python -m pytest -q backend/tests` reported **1 passed in 0.59s** using that interpreter.
+- No blockers. Phase 3 changes are uncommitted at the user's request. Next is Phase 4, minimal deployment, subject to authorization.
+
 ### Update template
 
 - Date / phase:
