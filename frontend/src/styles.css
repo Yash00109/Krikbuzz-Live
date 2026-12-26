@@ -1,0 +1,32 @@
+:root {
+  font-family: "Aptos", "Segoe UI", sans-serif;
+  color: #162c23;
+  background: #f1f2e9;
+  line-height: 1.5;
+  font-synthesis: none;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-width: 280px; }
+.frame { max-width: 1080px; margin: 0 auto; padding-inline: clamp(1rem, 4vw, 2.5rem); }
+.masthead { color: #fff; background: #10291e; border-bottom: 4px solid #bade64; }
+.masthead h1 { margin: 0; padding-block: 0.85rem; font-size: 1.35rem; letter-spacing: -0.035em; }
+.masthead span { color: #bade64; }
+.layout { display: grid; gap: 1rem; align-items: start; padding-block: clamp(1rem, 5vw, 3rem); }
+.panel { border: 1px solid #d8dfd3; border-radius: 1rem; padding: clamp(1rem, 4vw, 1.6rem); background: #fff; min-width: 0; }
+.account { width: 100%; max-width: 430px; }
+h2 { margin: 0 0 1rem; line-height: 1.2; letter-spacing: -0.035em; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 0.9rem; }
+label { display: grid; gap: 0.3rem; font-weight: 600; }
+input, button { font: inherit; }
+input { width: 100%; border: 1px solid #a5b3ab; border-radius: 0.55rem; padding: 0.65rem 0.75rem; color: inherit; min-height: 44px; }
+button { border-radius: 0.55rem; min-height: 44px; padding: 0.55rem 0.8rem; font-weight: 650; cursor: pointer; }
+button:disabled { cursor: wait; opacity: 0.65; }
+.primary { background: #164c36; color: #fff; border: 1px solid #164c36; }
+.secondary { background: #fff; color: #164c36; border: 1px solid #a5b3ab; }
+.switch { margin-top: 0.8rem; width: 100%; }
+:focus-visible { outline: 3px solid #5b7c18; outline-offset: 3px; }
+.hint, .muted { color: #495e51; }
+.hint { margin: -0.5rem 0 0; font-size: 0.875rem; }
+.profile-name { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.account .muted { margin: 0.2rem 0 1rem; overflow-wrap: anywhere; }
+.error { margin: 0; color: #852126; }

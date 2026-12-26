@@ -1,11 +1,13 @@
 import asyncio
 import json
+import os
 from contextlib import aclosing
 from datetime import datetime
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, BeforeValidator
 
@@ -21,6 +23,16 @@ from .signup import database, router
 
 app = FastAPI(lifespan=simulator_lifespan)
 app.include_router(router)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        origin.strip() for origin in os.getenv(
+            "FRONTEND_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+        ).split(",") if origin.strip()
+    ],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 MAX_BALL_SEQ = 2**63 - 1
 BALL_POLL_INTERVAL = 0.2
 

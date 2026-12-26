@@ -365,6 +365,11 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - Added the public ask endpoint. It scopes supported questions to the current innings, uses the model only for intent classification, and renders all figures from deterministic PostgreSQL facts. Unsupported questions are refused and provider failures return 503.
 - PostgreSQL command `python -m pytest -q backend/tests/test_ask.py backend/tests/test_facts.py backend/tests/test_chat.py`: **5 passed in 5.05s**. Verified supported facts, tied scorers, completed-over runs, unsupported requests, invalid model output and provider failure. The free OpenRouter Liquid model classified a synthetic top-scorer question in a separate smoke test.
 
+### 27 December 2026 — Phase 28 Build mobile signup and login
+
+- Added the React/TypeScript account interface, labelled fields, loading and error states, and local API origin configuration. The session token stays in memory until sign-out or page reload.
+- `npm --prefix frontend run build` passed. `node --test frontend/test/account.test.mjs` against Vite, real Uvicorn, Chrome and local PostgreSQL: **1 passed** at a 390 px viewport. Verified signup, sign-out, bad password feedback and login. The signup, login and auth PostgreSQL regression command reported **3 passed in 5.73s**.
+
 ### Update template
 
 - Date / phase:

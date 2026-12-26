@@ -35,7 +35,7 @@ if (!(Test-Path frontend/.env.local)) { Copy-Item frontend/.env.example frontend
 
 The root `.env` holds server settings. Set `POSTGRES_PASSWORD` to a private, randomly generated URL-safe value before first startup. The example database URL references that variable using Compose/dotenv interpolation. If upgrading a Phase 1 file, add the password and copy the new `DATABASE_URL` line from `.env.example`, preserving other settings. The signing secret and AI provider key can stay empty until their integration phases.
 
-The frontend template uses Vite's public configuration convention. Both origins point to the planned local backend on port 8000. Keep database credentials, signing secrets and provider keys in the server environment. Git ignores both local settings files.
+The Vite frontend uses public API and WebSocket origins. Keep database credentials and AI keys in the server environment. Git ignores both local settings files. From `frontend`, run `npm ci` and `npm run dev` with the migrated API running.
 
 ## Local PostgreSQL on Windows
 
