@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-A mobile-first live cricket match centre for the full-stack assessment. Phase 1 establishes the project layout and local configuration for the planned FastAPI, PostgreSQL and React/TypeScript stack.
+A mobile-first live cricket match centre for the full-stack assessment. The FastAPI backend currently provides health, fan signup, login and bearer authentication backed by PostgreSQL. Match simulation and prediction routes currently serve as role-check probes. The React/TypeScript client and public deployment are pending.
 
 ## Structure
 
@@ -24,6 +24,8 @@ In a second terminal, run `curl.exe -i http://127.0.0.1:8000/api/health`. Expect
 
 ## Local configuration
 
+For hosted setup and the checks to run after deployment, see [Deploy on Render](docs/deployment.md).
+
 From the project root, run these PowerShell commands to create any missing local settings files while preserving existing values.
 
 ```powershell
@@ -36,6 +38,22 @@ The root `.env` holds server settings. Set `POSTGRES_PASSWORD` to a private, ran
 The frontend template uses Vite's public configuration convention. Both origins point to the planned local backend on port 8000. Keep database credentials, signing secrets and provider keys in the server environment. Git ignores both local settings files.
 
 ## Local PostgreSQL on Windows
+
+### Signup integration
+
+After applying the database baseline below, run the signup migration from the project root:
+
+```powershell
+docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U krikbuzz -d krikbuzz -f /migrations/002_signup.sql
+```
+
+`POST /api/auth/signup` accepts `email`, `password` (8–256 characters) and `name`. Success returns HTTP 201 with a fan user and an opaque 24-hour bearer token. A duplicate normalized email returns 409 and invalid input returns 422. `POST /api/auth/login` accepts `email` and `password` and issues a fresh token. Send it as `Authorization: Bearer <token>` to `GET /api/auth/me`. The local API reads the root database URL. To run the integration tests against the migrated development database without printing credentials:
+
+```powershell
+.\.venv\Scripts\python.exe -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_DATABASE_URL']=dotenv_values('.env')['DATABASE_URL']; raise SystemExit(pytest.main(['-q','backend/tests']))"
+```
+
+### Start PostgreSQL and apply the baseline
 
 Start Docker Desktop in Linux container mode. From PowerShell in the project root, start PostgreSQL and apply the baseline migration:
 

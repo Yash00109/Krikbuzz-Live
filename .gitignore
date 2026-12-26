@@ -10,3 +10,8 @@ dist/
 coverage/
 .DS_Store
 agentskill/
+/poc/*/.venv-workers/
+/poc/*/.wrangler/
+/poc/*/data/
+/poc/*/python_modules/
+/poc/python-workers-examples/

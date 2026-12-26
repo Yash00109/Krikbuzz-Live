@@ -1,0 +1,15 @@
+name = "krikbuzz-durable-poc"
+main = "src/main.py"
+compatibility_date = "2025-11-02"
+compatibility_flags = ["python_workers", "python_dedicated_snapshot", "durable_object_alarms"]
+
+[[durable_objects.bindings]]
+name = "MATCH_SIMULATOR"
+class_name = "MatchSimulator"
+
+[exports.MatchSimulator]
+type = "durable-object"
+storage = "sqlite"
+
+[build]
+command = "uv sync --frozen"

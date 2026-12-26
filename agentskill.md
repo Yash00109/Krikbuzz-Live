@@ -10,9 +10,32 @@ Work in small phases: each phase focuses on one primary function, includes appro
 
 The user has authorized a Git commit after each completed phase. Include the phase changes, verification results and progress log in that commit. The project remote is `origin` at `https://github.com/Yash00109/Krikbuzz-Live.git`.
 
+## Project decisions (23 December 2026)
+
+- **₹0 hosting constraint:** The assessment must use a ₹0 hosting setup. Do not provision paid resources, upgrade plans, or add a payment method without asking me.
+- **Polished mobile-first UX:** Prioritize a polished, mobile-first UX alongside the mandatory backend requirements.
+- **Proposed alternative architecture (not verified):** Investigate Cloudflare Pages for the frontend, Cloudflare Python Workers and Durable Objects for the API/simulator/WebSockets, and Neon for PostgreSQL. Treat this as a proposed architecture, not a verified solution.
+- **Phase 4 proof of concept required:** Before changing the existing application architecture, run a small Phase 4 proof of concept:
+  1. Check whether the existing FastAPI health endpoint can be deployed on Cloudflare Workers.
+  2. Check how a Durable Object could run the simulator and manage WebSockets. Test whether scheduled deliveries can meet the three-second requirement.
+  3. Check Neon connectivity and estimate actual free-tier database usage for continuous writes.
+  4. Identify the changes needed to the existing project, free-tier limits, account requirements and risks.
+  5. Report measured results separately from assumptions. Do not claim the live requirement or 50-client test has passed without testing.
+- **Use only free resources.** Ask me only if account access or a decision is genuinely required. Preserve the existing Render configuration until we know whether the alternative works. Update agentskill.md with findings and do not begin later feature phases yet.
+
+## Phase 4 proof of concept audit (23 December 2026)
+
+The [local audit report](docs/phase-4-poc-audit.md) records commands, object identity, sequence comparisons, timing samples, pricing assumptions and blockers. The earlier local FastAPI health observation was outside this retest.
+
+- On a full local runtime restart, the same named object retained the exact HTTP history prefix. The cause of the earlier empty read is unknown.
+- Both original WebSocket upgrades failed with HTTP 500. Two clients received an ordered eight-ball window only in a temporary diagnostic variant.
+- The maximum observed generation gap was 22.675 seconds across restart. Before restart the nine gaps ranged from 3.009 to 3.022 seconds.
+- A continuous 0.25 CU Neon compute would consume an estimated 180 CU-hours in 30 days. Outgoing DO WebSocket frames add zero billed requests. The report accounts for other meters separately.
+- Hold migration and later feature work. Public deployment, Neon connectivity, durable replay and the 50-client target are unverified. Keep the existing application and Render configuration.
+
 ## Current known state
 
-A starter ZIP named `Krikbuzz-Live.zip` was created in a separate cloud workspace. It contains `backend/app`, `backend/tests`, `frontend/src`, `docs/contract.md`, `docs/assumptions-and-questions.md`, `docs/verification-checklist.md`, `.env.example`, `.gitignore` and `README.md`. It is a planning scaffold, not an implemented application. It was offered for extraction to `Desktop/My-Projects/Krikbuzz-Live`; extraction and actual local contents were not verified. Inspect the current folder and Git status before acting. Phase 0 is drafted; organizer clarifications remain unresolved. No app, external deployment, provider account, test pass, or repository commit has been verified.
+A starter ZIP named `Krikbuzz-Live.zip` was created during Phase 0. The repository now contains the FastAPI health and authentication routes, PostgreSQL migrations, deployment preparation and local Cloudflare proofs of concept. Backend work is verified locally through Phase 7. Phase 4 hosted verification is pending, and the next core phase is Phase 8, match listing.
 
 ## Assessment requirements
 
@@ -178,6 +201,53 @@ Update this section after meaningful work. Inspect Git status and source before 
 - Added runtime and test dependencies in `backend/requirements.txt` and `backend/requirements-test.txt`. Updated `README.md` with PowerShell setup, test and Uvicorn commands.
 - `git status --short --branch` showed a clean starting tree on `main`. `python --version` reported 3.12.10. The installed packages matched the direct dependency pins. `python -m pytest -q backend/tests` reported **1 passed in 0.59s** using that interpreter.
 - No blockers. Phase 3 changes are uncommitted at the user's request. Next is Phase 4, minimal deployment, subject to authorization.
+
+### 23 December 2026 — Phase 4 prepared, hosted verification pending
+
+- Rechecked Phase 3 with `python -m pytest -q backend/tests` (1 passed), committed it as `a5be4d0` and pushed it to `origin/main`. Phase 4 changes remain uncommitted.
+- Added `render.yaml`, `docs/deployment.md` and a README link. Proposed one paid Python web instance and a private managed PostgreSQL 17 database in Singapore. The pre-deploy command applies the existing baseline using the injected database URL. The health route stays independent.
+- Local checks: parsed the Blueprint with PyYAML and asserted the database reference, region match, internal-only database access list and health path. The first psql trial using a URI in PGDATABASE failed against the default local port. Switched to explicit `--dbname`. Running `psql --dbname=<local-db> -X -w -v ON_ERROR_STOP=1 -f backend/migrations/001_baseline.sql` committed with zero new rows. A separate SELECT returned version 1 and the original timestamp `2026-12-22 18:43:47.208621+00`. Final health contract test: 1 passed in 0.45s. `git check-ignore` confirmed both local env files are excluded.
+- Inspected Git, hosting manifests, CLI availability and provider environment variable names. Found no configured Render CLI or Render API credential in the session, and the Render connector was unconnected. Need a Render workspace with create permissions, repository access and approval for paid compute and database storage. No public URL or hosted database was provisioned.
+- Next: deploy and check HTTPS health, database access from the running service and persistence on the host. WSS is documented by the provider. Match socket behavior and continuous simulator timing require live tests once those features exist.
+
+### 25 December 2026 — Phase 4 actual POC restart test
+
+- Ran local Wrangler twice on port 18803 with the same fresh persistence directory and match `demo`. Ran `check_broadcast.py before` and `after` with one checkpoint. Both stages exited 0. All eight saved records survived the full restart.
+- Each of three clients received 1–8 before and 17–24 after, matching HTTP history with zero missing, duplicate or out-of-order balls within each window. Median generation gap was 3001 ms in both windows. The restart gap (14→15) was 24755 ms.
+- Confirmed stored timestamps are epoch seconds. The test already converts differences correctly. Wrangler reported a missing close handler. Both test runtimes exited and port closure was verified. The [audit](docs/phase-4-poc-audit.md) contains commands, storage path, interval samples and limitations. Hosted tests remain pending.
+
+### 25 December 2026 — Phase 4 close and reconnect checks
+
+- Added the missing close callback in the actual POC and set its deadline interval to 2500 ms. Added `poc/cloudflare-durable/check_socket.py`. Its close stage passed with normal code 1000, zero remaining sockets and a checked Wrangler log slice. Its reconnect stage failed: cursor 1, expected ball frames 2–4, received only 4 after a snapshot. Replay is unimplemented.
+- The three-client broadcast test passed before and after a full restart. Steady generation median/max were 2496/2510 ms before and 2499/2517 ms after. The restart gap was 13902 ms. Commands, measured sequences and limitations are in the [Phase 4 audit](docs/phase-4-poc-audit.md).
+- `wrangler whoami` reported unauthenticated. The user authorized the next independent core phase while hosting remains blocked. No migration to Cloudflare or public verification took place.
+
+### 25 December 2026 — Phase 5 local fan signup
+
+- Added `backend/app/signup.py`, signup routing and validation error handling, `backend/migrations/002_signup.sql`, runtime dependency pins, PostgreSQL integration coverage and README instructions. Signup creates a fan and expiring opaque session in one transaction. The database stores salted scrypt password hashes and token digests. Decisions: 201 for success, 409 for duplicate email, 422 for invalid input, 24-hour token lifetime.
+- Docker Desktop was initially stopped. Ran `docker desktop start`, then `docker compose up -d --wait db` (healthy). The README's `psql -f /migrations/002_signup.sql` command committed successfully. Ran the README's pytest command with TEST_DATABASE_URL set from the local environment file: **2 passed in 1.40s**. Covered HTTP health, fan-only signup, hashed storage, token digest and expiry, simultaneous duplicate email attempts and validation failures.
+- Next core phase is login. Hosted provisioning, WSS replay, sustained cadence and deployed load remain open.
+
+### 25 December 2026 — Phase 6 login
+
+- Before changing auth code, checked Git status, the assessment contract, the signup route, migration and tests. Ran the first command below: **1 passed in 1.35s**. Signup returned only an opaque token and public user fields, rejected an attempted admin role and stored an unexpired session matching the token digest.
+- Added `POST /api/auth/login` in `backend/app/signup.py`. Login normalizes email as signup does, verifies the existing salted scrypt format and uses the same session issuer as signup. Wrong passwords and unknown emails receive the same 401 response. Successful login returns 200 with a fresh 24-hour opaque token and public user fields.
+- Added `backend/tests/test_login.py`. The second command below ran health, signup and login against the local migrated PostgreSQL database: **3 passed in 4.43s**. The login test checked both credential failures, the exact success response, independent signup/login tokens, session count, expiry time, and database lookup of valid, unknown and expired tokens.
+
+```powershell
+python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_DATABASE_URL']=dotenv_values('.env')['DATABASE_URL']; raise SystemExit(pytest.main(['-q','backend/tests/test_signup.py']))"
+python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_DATABASE_URL']=dotenv_values('.env')['DATABASE_URL']; raise SystemExit(pytest.main(['-q','backend/tests']))"
+```
+
+- Token validation was exercised directly against the digest and expiry in PostgreSQL. HTTP bearer extraction and protected-route enforcement remain Phase 7. No migration or new dependency was needed. Phase 6 is uncommitted.
+- Phase 4 blockers remain separate: reconnect replay is missing, hosted deployment is pending, Neon connectivity is unverified, and the public 50-client test has not run.
+
+### 26 December 2026 — Phase 7 local verification and Phase 4 POC retest
+
+- Fixed typed user handling in the bearer routes and ensured the session lookup closes the database connection. Verified public user fields, role enforcement, anonymous and invalid requests, and expired sessions. The simulation and prediction routes serve as authorization probes for later phases.
+- Applied the Render pre-deploy command to fresh local PostgreSQL 18 and reapplied both migrations successfully. Ran `python -m pytest -q backend/tests` with the temporary database URL. All four tests passed. Verified the Neon script's success, absent-configuration and connection-failure paths using local PostgreSQL.
+- Added SQLite export configuration and reconnect replay within the Cloudflare POC's 500-ball retention window. Both Workers passed local health checks. The Durable Object passed normal close, ordered replay, a three-client restart probe and a 50-client loopback broadcast. The [local audit](docs/phase-4-poc-audit.md) has the measured results.
+- Hosted Phase 4 verification, Neon connectivity, full-history replay and the public 50-client test remain open. Phase 8 is the next core phase.
 
 ### Update template
 

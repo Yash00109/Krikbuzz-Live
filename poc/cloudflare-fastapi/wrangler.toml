@@ -1,0 +1,7 @@
+name = "krikbuzz-fastapi-poc"
+main = "src/main.py"
+compatibility_date = "2025-11-02"
+compatibility_flags = ["python_workers", "python_dedicated_snapshot"]
+
+[build]
+command = "uv sync --frozen"
