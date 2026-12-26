@@ -296,6 +296,11 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - The authenticated admin route generates one delivery through the same locked simulator and PostgreSQL writer as the automatic demo. It returns the stored ball with HTTP 200.
 - `python -m pytest -q backend/tests/test_auth.py backend/tests/test_simulator.py` reported **3 passed in 7.71s**. Verified anonymous 401, fan 403, unknown match 404, and that the admin response matched stored history.
 
+### 27 December 2026 — Phase 15 application WebSocket connections
+
+- Added the public FastAPI WebSocket route, validating the match and cursor before accepting the upgrade. Connections are isolated by match and release their PostgreSQL session on disconnect. Added the runtime WebSocket dependency.
+- `python -m pytest -q backend/tests/test_live.py` reported **1 passed in 1.32s**. Used real loopback Uvicorn sockets to verify invalid upgrade rejection and an independent connection remaining healthy after its peer closed.
+
 ### Update template
 
 - Date / phase:

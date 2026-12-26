@@ -1,7 +1,8 @@
+from contextlib import aclosing
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, BeforeValidator
@@ -12,6 +13,7 @@ from .signup import database, router
 
 app = FastAPI(lifespan=simulator_lifespan)
 app.include_router(router)
+MAX_BALL_SEQ = 2**63 - 1
 
 
 @app.exception_handler(RequestValidationError)
@@ -81,7 +83,7 @@ def parse_ball_cursor(value: str | int) -> int:
 @app.get("/api/matches/{match_id}/balls")
 async def list_balls(
     match_id: str,
-    since: Annotated[int, Query(ge=0, le=2**63 - 1), BeforeValidator(parse_ball_cursor)] = 0,
+    since: Annotated[int, Query(ge=0, le=MAX_BALL_SEQ), BeforeValidator(parse_ball_cursor)] = 0,
     conn=Depends(database),
 ) -> BallHistory:
     # The left join distinguishes an empty history from a missing match in one query.
@@ -101,6 +103,38 @@ async def list_balls(
     if not rows:
         raise HTTPException(status_code=404, detail="Match not found")
     return BallHistory(balls=[BallRecord(**dict(row)) for row in rows if row["seq"] is not None])
+
+
+@app.websocket("/ws")
+async def match_socket(socket: WebSocket):
+    match_ids = socket.query_params.getlist("matchId")
+    cursors = socket.query_params.getlist("since")
+    try:
+        if len(match_ids) != 1 or not match_ids[0] or len(cursors) > 1:
+            raise ValueError
+        since = parse_ball_cursor(cursors[0]) if cursors else None
+        if since is not None and since > MAX_BALL_SEQ:
+            raise ValueError
+    except ValueError:
+        await socket.close(code=1008)
+        return
+
+    match_id = match_ids[0]
+    async with aclosing(database()) as connections:
+        conn = await anext(connections)
+        latest = await conn.fetchval(
+            """
+            SELECT coalesce((SELECT max(seq) FROM public.balls WHERE match_id=$1), 0)
+            FROM public.matches WHERE id=$1
+            """,
+            match_id,
+        )
+        if latest is None or (since is not None and since > latest):
+            await socket.close(code=1008)
+            return
+        await socket.accept()
+        while (await socket.receive())["type"] != "websocket.disconnect":
+            pass
 
 
 # --- protected match routes ---
