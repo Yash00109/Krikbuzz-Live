@@ -281,6 +281,11 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - Applied migrations 1–4 twice on a temporary PostgreSQL 18 database and confirmed the migration records and demo ID matched. With `TEST_DATABASE_URL` pointing to that database, the final `python -m pytest -q backend/tests` run reported **15 passed in 6.54s**.
 - Hosted deployment, Neon connectivity, WebSocket replay beyond 500 balls and the public 50-client test remain open. Phase 10 and 11 changes are uncommitted.
 
+### 27 December 2026 — Phase 12 automatic simulator
+
+- FastAPI lifespan starts the demo simulator. A session-level PostgreSQL advisory lock permits one automatic owner per match. Cancellation closes its connection and releases ownership. Each delivery uses the existing transactional writer.
+- `python -m pytest -q -s backend/tests/test_simulator.py` against temporary PostgreSQL 18 reported **1 passed in 5.87s**. With a second contender running, the test observed ordered persisted sequences 1–3 and gaps of 2.502495s and 2.473335s. A full lifespan restart resumed at sequence 4. These are local samples.
+
 ### Update template
 
 - Date / phase:

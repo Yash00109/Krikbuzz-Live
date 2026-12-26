@@ -7,9 +7,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, BeforeValidator
 
 from .auth import UserModel, get_current_admin, get_current_fan, get_current_user
+from .simulator import simulator_lifespan
 from .signup import database, router
 
-app = FastAPI()
+app = FastAPI(lifespan=simulator_lifespan)
 app.include_router(router)
 
 
