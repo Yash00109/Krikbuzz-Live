@@ -5,7 +5,7 @@ The root `render.yaml` proposes one paid Python web instance and a separate paid
 ## Provision and verify
 
 1. Use a Render workspace with resource-creation permission, billing approval and access to the project's GitHub repository. Once the Blueprint is on the deployment branch, choose **New → Blueprint**, select the repository and branch, inspect the plan and apply.
-2. Check the pre-deploy log for the baseline and authentication migrations. The command runs both idempotent SQL files in order using Render's PostgreSQL client. In the running web service's shell, use the command below to verify the service can reach the database. Record both versions and their timestamps. [Native runtime tools](https://render.com/docs/native-runtimes)
+2. Check the pre-deploy log for migrations 1 through 4. The command runs the idempotent SQL files in order using Render's PostgreSQL client. In the running web service's shell, use the command below to verify the service can reach the database. Record the versions and their timestamps. [Native runtime tools](https://render.com/docs/native-runtimes)
 
    ```sh
    psql --dbname="$DATABASE_URL" -X -w -At -v ON_ERROR_STOP=1 -c 'SELECT version, applied_at FROM public.schema_migrations ORDER BY version'

@@ -1,9 +1,10 @@
 from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from .auth import UserModel, get_current_admin, get_current_fan, get_current_user
-from .signup import router
+from .signup import database, router
 
 app = FastAPI()
 app.include_router(router)
@@ -28,6 +29,21 @@ async def health() -> dict[str, str]:
 async def me(current: UserModel = Depends(get_current_user)) -> UserModel:
     """Return the authenticated user's public fields."""
     return current
+
+
+class MatchSummary(BaseModel):
+    id: str
+    name: str
+
+
+class MatchList(BaseModel):
+    matches: list[MatchSummary]
+
+
+@app.get("/api/matches")
+async def list_matches(conn=Depends(database)) -> MatchList:
+    rows = await conn.fetch("SELECT id, name FROM public.matches ORDER BY id")
+    return MatchList(matches=[MatchSummary(id=row["id"], name=row["name"]) for row in rows])
 
 
 # --- protected match routes ---

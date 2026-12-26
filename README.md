@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-A mobile-first live cricket match centre for the full-stack assessment. The FastAPI backend currently provides health, fan signup, login and bearer authentication backed by PostgreSQL. Match simulation and prediction routes currently serve as role-check probes. The React/TypeScript client and public deployment are pending.
+A mobile-first live cricket match centre for the full-stack assessment. The FastAPI backend provides health, fan signup, login, bearer authentication and match listing. PostgreSQL stores users, sessions and matches. Match simulation and prediction routes currently serve as role-check probes. The React/TypeScript client and public deployment are pending.
 
 ## Structure
 
@@ -39,27 +39,13 @@ The frontend template uses Vite's public configuration convention. Both origins 
 
 ## Local PostgreSQL on Windows
 
-### Signup integration
+### Start PostgreSQL and apply migrations
 
-After applying the database baseline below, run the signup migration from the project root:
-
-```powershell
-docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U krikbuzz -d krikbuzz -f /migrations/002_signup.sql
-```
-
-`POST /api/auth/signup` accepts `email`, `password` (8–256 characters) and `name`. Success returns HTTP 201 with a fan user and an opaque 24-hour bearer token. A duplicate normalized email returns 409 and invalid input returns 422. `POST /api/auth/login` accepts `email` and `password` and issues a fresh token. Send it as `Authorization: Bearer <token>` to `GET /api/auth/me`. The local API reads the root database URL. To run the integration tests against the migrated development database without printing credentials:
-
-```powershell
-.\.venv\Scripts\python.exe -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_DATABASE_URL']=dotenv_values('.env')['DATABASE_URL']; raise SystemExit(pytest.main(['-q','backend/tests']))"
-```
-
-### Start PostgreSQL and apply the baseline
-
-Start Docker Desktop in Linux container mode. From PowerShell in the project root, start PostgreSQL and apply the baseline migration:
+Start Docker Desktop in Linux container mode. From PowerShell in the project root, start PostgreSQL and apply the migrations in order:
 
 ```powershell
 docker compose up -d --wait db
-docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U krikbuzz -d krikbuzz -f /migrations/001_baseline.sql
+docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U krikbuzz -d krikbuzz -f /migrations/001_baseline.sql -f /migrations/002_signup.sql -f /migrations/003_matches.sql -f /migrations/004_balls.sql
 ```
 
 The local database listens on `127.0.0.1:55432`. Connect from a host database client using database and user `krikbuzz` and your local password. The container commands use its local socket. The baseline stores the migration version and its original application time. Running it again preserves that row.
@@ -78,3 +64,15 @@ $after
 ```
 
 `docker compose down` stops the project and keeps its named volume. Adding `-v` deletes the stored database. PostgreSQL uses `POSTGRES_PASSWORD` when initializing a fresh volume. Changing that value later also requires updating the existing database role password. The bootstrap role is for local development.
+
+### Test authentication and match listing
+
+`POST /api/auth/signup` accepts `email`, `password` (8–256 characters) and `name`. Success returns HTTP 201 with a fan user and an opaque 24-hour bearer token. A duplicate normalized email returns 409 and invalid input returns 422. `POST /api/auth/login` accepts `email` and `password` and issues a fresh token. Send it as `Authorization: Bearer <token>` to `GET /api/auth/me`.
+
+With the API running, `curl.exe -i http://127.0.0.1:8000/api/matches` returns HTTP 200 and lists the seeded demo match. See the [match listing contract](docs/contract.md#match-listing) for the response shape.
+
+Run the backend integration tests against the migrated development database without printing credentials.
+
+```powershell
+.\.venv\Scripts\python.exe -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_DATABASE_URL']=dotenv_values('.env')['DATABASE_URL']; raise SystemExit(pytest.main(['-q','backend/tests']))"
+```

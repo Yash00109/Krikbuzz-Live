@@ -35,7 +35,7 @@ The [local audit report](docs/phase-4-poc-audit.md) records commands, object ide
 
 ## Current known state
 
-A starter ZIP named `Krikbuzz-Live.zip` was created during Phase 0. The repository now contains the FastAPI health and authentication routes, PostgreSQL migrations, deployment preparation and local Cloudflare proofs of concept. Backend work is verified locally through Phase 7. Phase 4 hosted verification is pending, and the next core phase is Phase 8, match listing.
+A starter ZIP named `Krikbuzz-Live.zip` was created during Phase 0. The repository now contains the FastAPI health, authentication and match listing routes, PostgreSQL delivery storage, deployment preparation and local Cloudflare proofs of concept. Backend work is verified locally through Phase 9. Hosted deployment, Neon connectivity, replay beyond 500 balls and the public 50-client test remain open. The next core phase is Phase 10, score calculation.
 
 ## Assessment requirements
 
@@ -160,12 +160,11 @@ Test contract response shapes; roles and credential failures; sequence ordering 
 
 Update this section after meaningful work. Inspect Git status and source before using this record because it may be stale.
 
-- **Last verified:** 21 December 2026, original cloud workspace.
-- **Completed:** Phase 0 starter planning documents and folder scaffold were created and packaged in a ZIP; ZIP integrity was checked. No application implementation was verified.
-- **Current local project:** unknown; user may have extracted the ZIP on Windows. Confirm by inspecting the opened folder.
-- **Unresolved:** organizer clarifications, exact deadline/time zone, hosting, LLM quota/cost, admin provisioning, prediction rules and deployment permissions.
-- **Next action:** inspect the repository and existing docs, establish actual status with the user, then start the user-requested next phase without overwriting work.
-- **Test results:** ZIP integrity only. No application tests, performance tests, deployment or live link have been verified.
+- **Last verified:** 26 December 2026, Windows workspace with local PostgreSQL 18.
+- **Completed:** Phase 9 PostgreSQL delivery storage and match-wide sequencing.
+- **Open blockers:** Hosted deployment, Neon connectivity, replay beyond 500 balls and the public 50-client test.
+- **Next core phase:** Phase 10, score calculation.
+- **Test results:** Nine backend tests passed. All three ball tests also passed after a database restart.
 
 ### 21 December 2026 — Phase 0 local review
 
@@ -248,6 +247,23 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - Applied the Render pre-deploy command to fresh local PostgreSQL 18 and reapplied both migrations successfully. Ran `python -m pytest -q backend/tests` with the temporary database URL. All four tests passed. Verified the Neon script's success, absent-configuration and connection-failure paths using local PostgreSQL.
 - Added SQLite export configuration and reconnect replay within the Cloudflare POC's 500-ball retention window. Both Workers passed local health checks. The Durable Object passed normal close, ordered replay, a three-client restart probe and a 50-client loopback broadcast. The [local audit](docs/phase-4-poc-audit.md) has the measured results.
 - Hosted Phase 4 verification, Neon connectivity, full-history replay and the public 50-client test remain open. Phase 8 is the next core phase.
+
+### 26 December 2026 — Phase 8 match listing
+
+- Added public `GET /api/matches` with a `matches` array of string `id` and `name` fields, ordered by ID. The [match listing contract](docs/contract.md#match-listing) records the response choices. Migration `003_matches.sql` seeds `demo` as `Demo Match` using a text primary key and an insert that skips an existing ID. Added the migration to Compose setup instructions and the Render pre-deploy command.
+- Started with a clean working tree at `d6fefea`. Applied the Phase 8 migration to a temporary PostgreSQL 18 database with migrations 1 and 2 already applied. Reran the full pre-deploy migration command and verified that one demo row and all three migration timestamps persisted. `python -m pytest -q backend/tests` passed all six tests in 4.18 seconds, including listing an additional stored match and replaying the migration across separate connections.
+- Stopped and restarted the temporary database. The demo row and migration timestamps matched the original query. `python -m pytest -q backend/tests/test_matches.py` passed both tests in 0.96 seconds after restart.
+- Hosted deployment, Neon connectivity, replay beyond 500 balls and the public 50-client test remain open. Phase 8 changes are uncommitted. The next core phase is Phase 9.
+
+### 26 December 2026 — Phase 9 persistent deliveries
+
+- Preserved the uncommitted Phase 8 work. Added `backend/migrations/004_balls.sql` and `backend/app/balls.py`. The migration adds ball storage and a match-wide counter table. Both tables reference existing matches. The primary key on `(match_id, seq)` enforces unique sequences.
+- `record_ball` assigns the next sequence and inserts the delivery in one PostgreSQL statement. Concurrent writes serialize on the counter row for that match. A failed insert leaves the counter at its prior value, and innings and cycle changes share the same counter.
+- The caller supplies a positive cycle ID, one-based innings and over, batter and bowler text identifiers, batter and extra runs, one extras label when extra runs are present, and legal-ball and wicket flags. A supplied timestamp is stored with time zone, and PostgreSQL supplies the insertion time when omitted. Sequence is the ordering key.
+- Applied migration 004 with `psql -X -w -v ON_ERROR_STOP=1 -f backend/migrations/004_balls.sql` against a temporary PostgreSQL 18 database at version 3. Verified the existing match and migration timestamps were preserved. Reapplied the full Render pre-deploy migration command and confirmed that the stored demo delivery and version 4 timestamp were unchanged.
+- Ran `python -m pytest -q backend/tests` with `TEST_DATABASE_URL` set to the temporary database. **9 passed in 5.57s.** The new tests cover reconnect persistence, 24 concurrent writes using eight connections, ordering across innings and cycles, per-match independence, foreign-key and duplicate rejection, and counter rollback on a failed insert.
+- Restarted PostgreSQL and verified the original demo row was unchanged and the first delivery in cycle 2 received sequence 2. Reran `python -m pytest -q backend/tests/test_balls.py`. **3 passed in 0.72s.**
+- Hosted deployment, Neon connectivity, replay beyond 500 balls and the public 50-client test remain open. Phase 9 changes are uncommitted.
 
 ### Update template
 
