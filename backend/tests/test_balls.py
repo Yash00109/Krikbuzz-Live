@@ -5,9 +5,11 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 import asyncpg
+import httpx
 import pytest
 
 from backend.app.balls import record_ball
+from backend.app.main import app
 
 
 pytestmark = pytest.mark.skipif(
@@ -140,5 +142,98 @@ def test_invalid_ball_writes_do_not_consume_a_sequence():
             assert await conn.fetchval(
                 "SELECT count(*) FROM public.balls WHERE match_id = $1", match_id
             ) == 2
+
+    asyncio.run(run())
+
+
+def test_ball_history_cursors_and_unknown_match(monkeypatch):
+    url = os.environ["TEST_DATABASE_URL"]
+    monkeypatch.setenv("DATABASE_URL", url)
+
+    async def run():
+        async with temporary_match(url) as (match_id, conn), httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            path = f"/api/matches/{match_id}/balls"
+            empty = await client.get(path)
+            assert empty.status_code == 200
+            assert empty.json() == {"balls": []}
+
+            for _ in range(3):
+                await record_ball(conn, match_id=match_id, **DELIVERY)
+
+            for query, expected in (
+                ("", [1, 2, 3]),
+                ("?since=0", [1, 2, 3]),
+                ("?since=1", [2, 3]),
+                ("?since=3", []),
+                ("?since=9223372036854775807", []),
+            ):
+                response = await client.get(path + query)
+                assert response.status_code == 200
+                assert set(response.json()) == {"balls"}
+                assert [ball["seq"] for ball in response.json()["balls"]] == expected
+
+            for invalid in ("", "-1", "1.0", "1.5", "bad", "9223372036854775808"):
+                response = await client.get(path, params={"since": invalid})
+                assert response.status_code == 422
+                assert response.json()["detail"][0]["loc"] == ["query", "since"]
+
+            missing = await client.get(f"/api/matches/missing-{uuid4().hex}/balls?since=0")
+            assert missing.status_code == 404
+            assert missing.json() == {"detail": "Match not found"}
+
+    asyncio.run(run())
+
+
+def test_ball_history_returns_all_persisted_records_after_reconnecting(monkeypatch):
+    url = os.environ["TEST_DATABASE_URL"]
+    monkeypatch.setenv("DATABASE_URL", url)
+
+    async def run():
+        async with temporary_match(url) as (match_id, _), temporary_match(url) as (
+            other_match_id, other_conn
+        ):
+            await record_ball(other_conn, match_id=other_match_id, **DELIVERY)
+
+            writer = await asyncpg.connect(url)
+            try:
+                async with writer.transaction():
+                    for cycle_id, innings, count in ((1, 1, 240), (1, 2, 260), (2, 1, 12)):
+                        for index in range(count):
+                            fields = DELIVERY | {
+                                "cycle_id": cycle_id,
+                                "innings": innings,
+                                "over_number": index // 6 + 1,
+                                "batter_runs": index % 5,
+                            }
+                            await record_ball(writer, match_id=match_id, **fields)
+            finally:
+                await writer.close()
+
+            reader = await asyncpg.connect(url)
+            try:
+                stored = [dict(row) for row in await reader.fetch(
+                    "SELECT * FROM public.balls WHERE match_id = $1 ORDER BY seq", match_id
+                )]
+            finally:
+                await reader.close()
+
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                response = await client.get(f"/api/matches/{match_id}/balls?since=0")
+                after_boundary = await client.get(f"/api/matches/{match_id}/balls?since=499")
+
+            assert response.status_code == after_boundary.status_code == 200
+            received = response.json()["balls"]
+            assert [ball["seq"] for ball in received] == list(range(1, 513))
+            assert after_boundary.json() == {"balls": received[499:]}
+            assert [(ball["cycle_id"], ball["innings"]) for ball in received] == (
+                [(1, 1)] * 240 + [(1, 2)] * 260 + [(2, 1)] * 12
+            )
+            for ball in received:
+                ball["timestamp"] = datetime.fromisoformat(ball["timestamp"])
+            assert received == stored
 
     asyncio.run(run())

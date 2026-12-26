@@ -35,7 +35,7 @@ The [local audit report](docs/phase-4-poc-audit.md) records commands, object ide
 
 ## Current known state
 
-A starter ZIP named `Krikbuzz-Live.zip` was created during Phase 0. The repository now contains the FastAPI health, authentication and match listing routes, PostgreSQL delivery storage, deployment preparation and local Cloudflare proofs of concept. Backend work is verified locally through Phase 9. Hosted deployment, Neon connectivity, replay beyond 500 balls and the public 50-client test remain open. The next core phase is Phase 10, score calculation.
+A starter ZIP named `Krikbuzz-Live.zip` was created during Phase 0. The repository now contains the FastAPI health, authentication, match listing and ball history routes, PostgreSQL delivery storage, innings score calculation, deployment preparation and local Cloudflare proofs of concept. Backend work is verified locally through Phase 11. Hosted deployment, Neon connectivity, WebSocket replay beyond 500 balls and the public 50-client test remain open. The next core phase is Phase 12, the simulator.
 
 ## Assessment requirements
 
@@ -160,11 +160,11 @@ Test contract response shapes; roles and credential failures; sequence ordering 
 
 Update this section after meaningful work. Inspect Git status and source before using this record because it may be stale.
 
-- **Last verified:** 26 December 2026, Windows workspace with local PostgreSQL 18.
-- **Completed:** Phase 9 PostgreSQL delivery storage and match-wide sequencing.
-- **Open blockers:** Hosted deployment, Neon connectivity, replay beyond 500 balls and the public 50-client test.
-- **Next core phase:** Phase 10, score calculation.
-- **Test results:** Nine backend tests passed. All three ball tests also passed after a database restart.
+- **Last verified:** 27 December 2026, Windows workspace with local PostgreSQL 18.
+- **Completed:** Phase 11 ball history retrieval from PostgreSQL.
+- **Open blockers:** Hosted deployment, Neon connectivity, WebSocket replay beyond 500 balls and the public 50-client test.
+- **Next core phase:** Phase 12, the simulator.
+- **Test results:** 15 backend tests passed, including a full 512-delivery history across two cycles.
 
 ### 21 December 2026 — Phase 0 local review
 
@@ -264,6 +264,22 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - Ran `python -m pytest -q backend/tests` with `TEST_DATABASE_URL` set to the temporary database. **9 passed in 5.57s.** The new tests cover reconnect persistence, 24 concurrent writes using eight connections, ordering across innings and cycles, per-match independence, foreign-key and duplicate rejection, and counter rollback on a failed insert.
 - Restarted PostgreSQL and verified the original demo row was unchanged and the first delivery in cycle 2 received sequence 2. Reran `python -m pytest -q backend/tests/test_balls.py`. **3 passed in 0.72s.**
 - Hosted deployment, Neon connectivity, replay beyond 500 balls and the public 50-client test remain open. Phase 9 changes are uncommitted.
+
+### 27 December 2026 — Baseline push and Phase 10 score calculation
+
+- Before starting Phase 10, reapplied migrations 1–4 to temporary local PostgreSQL 18. The migration records and seeded demo ID were identical on rerun. With `TEST_DATABASE_URL` set to the temporary database, `python -m pytest -q backend/tests` reported **9 passed in 4.61s**. Both local Workers returned HTTP 200. Socket close and ordered replay passed, and three clients received balls 1–8 before restart and 10–17 afterward in order. The checkpoint through ball 8 persisted.
+- Committed Phase 8 and 9 as `9f1459c`, pushed `main` to GitHub and verified that GitHub's `refs/heads/main` matched the local commit.
+- Added `calculate_innings_score` in `backend/app/scoring.py`. One query aggregates stored deliveries by batter within the requested match, cycle and innings. The function returns total runs including extras, wickets, legal balls, overs as a string, run rate and batter totals. Batter totals credit only batter runs. The run rate uses total runs multiplied by six and divided by legal balls, with 0.0 when there are no legal balls. Forty-seven legal balls display as `7.5`.
+- Reran `python -m pytest -q backend/tests` with `TEST_DATABASE_URL` set to a fresh temporary PostgreSQL 18 database migrated through version 4. **13 passed in 4.70s.** The four new tests cover an empty innings, extras before the first legal ball, normal runs and wickets, wides and no-balls, a legal bye, over boundaries and 47 legal balls, batter totals and isolation of matches, innings and cycles.
+- Hosted deployment, Neon connectivity, replay beyond 500 balls and the public 50-client test remain open. Phase 10 changes are uncommitted.
+
+### 27 December 2026 — Phase 11 ball history API
+
+- Preserved the uncommitted Phase 10 score calculation and tests. Added public `GET /api/matches/{match_id}/balls` using the existing PostgreSQL schema and the match-wide sequence. The query returns every stored delivery after the cursor in sequence order with no retention or page limit.
+- The [ball history contract](docs/contract.md#ball-history) specifies a default cursor of 0, HTTP 422 for invalid cursors, HTTP 404 for unknown matches with a valid cursor and HTTP 200 with an empty array when a known match has no deliveries after the cursor.
+- Added two integration tests for omitted, zero, middle, latest, maximum and invalid cursors, an unknown match, match isolation and history across innings and cycles. The larger test commits 512 deliveries in one match, closes the writer and compares all fields in the API response with a fresh PostgreSQL query. A second request verifies the suffix after sequence 499.
+- Applied migrations 1–4 twice on a temporary PostgreSQL 18 database and confirmed the migration records and demo ID matched. With `TEST_DATABASE_URL` pointing to that database, the final `python -m pytest -q backend/tests` run reported **15 passed in 6.54s**.
+- Hosted deployment, Neon connectivity, WebSocket replay beyond 500 balls and the public 50-client test remain open. Phase 10 and 11 changes are uncommitted.
 
 ### Update template
 

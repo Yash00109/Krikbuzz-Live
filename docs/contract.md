@@ -27,3 +27,13 @@ Protected operations require bearer token authentication. Further status codes a
 ```
 
 Migration `003_matches.sql` seeds `demo` by primary key and preserves the existing record when reapplied. The response envelope, display name and ordering are project choices.
+
+## Ball history
+
+`GET /api/matches/{match_id}/balls?since=<seq>` is public. It returns HTTP 200 with `{"balls":[...]}` containing every stored delivery whose sequence is strictly greater than `since`. Results are ordered by the match-wide sequence across innings and cycles. The endpoint applies no retention or page limit.
+
+- Omit `since` or pass `since=0` to read the entire match history.
+- A supplied cursor must contain only decimal digits and fit in a signed 64-bit integer. Empty, negative, fractional, malformed and out-of-range values return HTTP 422.
+- An existing match with no deliveries after the cursor returns HTTP 200 with `{"balls":[]}`. An unknown match with a valid cursor returns HTTP 404 with `{"detail":"Match not found"}`.
+
+Each record includes `match_id`, `seq`, `cycle_id`, `innings`, `over_number`, `batter`, `bowler`, `batter_runs`, `extra_runs`, nullable `extra_type`, `is_legal`, `is_wicket` and an ISO 8601 timestamp with a time zone.
