@@ -2,6 +2,7 @@ import asyncio
 import logging
 import random
 from contextlib import aclosing, asynccontextmanager, suppress
+from dataclasses import dataclass
 
 import asyncpg
 from fastapi import HTTPException
@@ -11,19 +12,75 @@ from .signup import database
 
 
 DELIVERY_INTERVAL = 2.5
+OVERS_PER_INNINGS = 2
+WICKETS_PER_INNINGS = 2
+BALLS_PER_OVER = 6
 logger = logging.getLogger(__name__)
 
 
-async def generate_delivery(conn: asyncpg.Connection, match_id: str) -> asyncpg.Record:
-    outcome = random.choice((0, 1, 1, 2, 4, 6, "wide", "wicket"))
-    return await record_ball(
-        conn, match_id=match_id, cycle_id=1, innings=1, over_number=1,
-        batter="Demo Batter", bowler="Demo Bowler",
-        batter_runs=outcome if isinstance(outcome, int) else 0,
-        extra_runs=1 if outcome == "wide" else 0,
-        extra_type="wide" if outcome == "wide" else None,
-        is_legal=outcome != "wide", is_wicket=outcome == "wicket",
+@dataclass(frozen=True)
+class MatchPosition:
+    cycle_id: int = 1
+    innings: int = 1
+    legal_balls: int = 0
+    wickets: int = 0
+
+    @property
+    def over_number(self) -> int:
+        return self.legal_balls // BALLS_PER_OVER + 1
+
+
+def innings_complete(legal_balls: int, wickets: int) -> bool:
+    return legal_balls >= OVERS_PER_INNINGS * BALLS_PER_OVER or wickets >= WICKETS_PER_INNINGS
+
+
+async def lock_match(conn: asyncpg.Connection, match_id: str):
+    if not await conn.fetchval("SELECT id FROM public.matches WHERE id=$1 FOR NO KEY UPDATE", match_id):
+        raise HTTPException(404, "Match not found")
+
+
+async def next_delivery_position(conn: asyncpg.Connection, match_id: str) -> MatchPosition:
+    latest = await conn.fetchrow(
+        "SELECT cycle_id, innings FROM public.balls WHERE match_id=$1 ORDER BY seq DESC LIMIT 1",
+        match_id,
     )
+    if latest is None:
+        return MatchPosition()
+
+    cycle_id, innings = latest["cycle_id"], latest["innings"]
+    progress = await conn.fetchrow(
+        """
+        SELECT count(*) FILTER (WHERE is_legal) AS legal_balls,
+               count(*) FILTER (WHERE is_wicket) AS wickets
+        FROM public.balls
+        WHERE match_id=$1 AND cycle_id=$2 AND innings=$3
+        """,
+        match_id, cycle_id, innings,
+    )
+    legal_balls, wickets = progress["legal_balls"], progress["wickets"]
+    if innings_complete(legal_balls, wickets):
+        if innings >= 2:
+            return MatchPosition(cycle_id + 1)
+        return MatchPosition(cycle_id, innings + 1)
+    return MatchPosition(cycle_id, innings, legal_balls, wickets)
+
+
+async def generate_delivery(conn: asyncpg.Connection, match_id: str) -> asyncpg.Record:
+    async with conn.transaction():
+        await lock_match(conn, match_id)
+        position = await next_delivery_position(conn, match_id)
+        outcome = random.choice((0, 1, 1, 2, 4, 6, "wide", "wicket"))
+        batting_side = "Home" if position.innings == 1 else "Away"
+        bowling_side = "Away" if position.innings == 1 else "Home"
+        return await record_ball(
+            conn, match_id=match_id, cycle_id=position.cycle_id,
+            innings=position.innings, over_number=position.over_number,
+            batter=f"{batting_side} Batter {position.wickets + 1}", bowler=f"{bowling_side} Bowler",
+            batter_runs=outcome if isinstance(outcome, int) else 0,
+            extra_runs=1 if outcome == "wide" else 0,
+            extra_type="wide" if outcome == "wide" else None,
+            is_legal=outcome != "wide", is_wicket=outcome == "wicket",
+        )
 
 
 async def run_simulator(match_id: str = "demo", interval: float = DELIVERY_INTERVAL):

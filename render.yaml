@@ -6,7 +6,7 @@ services:
     plan: 0.5c-512mb
     numInstances: 1
     buildCommand: python -m pip install -r backend/requirements.txt
-    preDeployCommand: psql --dbname="$DATABASE_URL" -X -w -v ON_ERROR_STOP=1 -f backend/migrations/001_baseline.sql -f backend/migrations/002_signup.sql -f backend/migrations/003_matches.sql -f backend/migrations/004_balls.sql
+    preDeployCommand: psql --dbname="$DATABASE_URL" -X -w -v ON_ERROR_STOP=1 -f backend/migrations/001_baseline.sql -f backend/migrations/002_signup.sql -f backend/migrations/003_matches.sql -f backend/migrations/004_balls.sql -f backend/migrations/005_ball_innings_index.sql
     startCommand: python -m uvicorn backend.app.main:app --host 0.0.0.0 --port "$PORT" --workers 1
     healthCheckPath: /api/health
     envVars:

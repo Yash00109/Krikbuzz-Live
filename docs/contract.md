@@ -37,3 +37,7 @@ Migration `003_matches.sql` seeds `demo` by primary key and preserves the existi
 - An existing match with no deliveries after the cursor returns HTTP 200 with `{"balls":[]}`. An unknown match with a valid cursor returns HTTP 404 with `{"detail":"Match not found"}`.
 
 Each record includes `match_id`, `seq`, `cycle_id`, `innings`, `over_number`, `batter`, `bowler`, `batter_runs`, `extra_runs`, nullable `extra_type`, `is_legal`, `is_wicket` and an ISO 8601 timestamp with a time zone.
+
+## Demo match format
+
+Each demo cycle has two innings. Each innings ends after 12 legal deliveries or two wickets, whichever comes first. An over contains six legal deliveries, and a wide adds one extra without consuming a legal ball. The second innings uses the same limits regardless of the first innings score. After the second innings the next delivery begins cycle `cycle_id + 1`. Sequence numbers increase across every innings and cycle. The simulator derives the current position from persisted deliveries on restart.

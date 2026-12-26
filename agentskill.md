@@ -286,6 +286,11 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - FastAPI lifespan starts the demo simulator. A session-level PostgreSQL advisory lock permits one automatic owner per match. Cancellation closes its connection and releases ownership. Each delivery uses the existing transactional writer.
 - `python -m pytest -q -s backend/tests/test_simulator.py` against temporary PostgreSQL 18 reported **1 passed in 5.87s**. With a second contender running, the test observed ordered persisted sequences 1–3 and gaps of 2.502495s and 2.473335s. A full lifespan restart resumed at sequence 4. These are local samples.
 
+### 27 December 2026 — Phase 13 innings and cycles
+
+- Implemented two innings per cycle, each ending at 12 legal deliveries or two wickets. The simulator derives the next position from committed balls and locks the match while writing. Added migration 005 for the innings and over lookup, wired into local and Render migration commands.
+- `python -m pytest -q backend/tests/test_simulator.py backend/tests/test_scoring.py` reported **6 passed in 6.21s**. The test completed a 12-ball innings, ended the second at two wickets with a wide, then reconnected and opened cycle 2 at sequence 16. Score totals stayed separate. Migrations applied twice with matching version records.
+
 ### Update template
 
 - Date / phase:

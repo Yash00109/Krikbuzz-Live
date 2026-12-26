@@ -8,6 +8,7 @@ import pytest
 
 from backend.app import simulator
 from backend.app.main import app
+from backend.app.scoring import calculate_innings_score
 
 
 pytestmark = pytest.mark.skipif(not os.getenv("TEST_DATABASE_URL"), reason="requires migrated PostgreSQL")
@@ -62,5 +63,31 @@ def test_automatic_cadence_single_owner_and_restart(monkeypatch):
                 restarted = await recent_deliveries(conn, match_id, 4)
             assert restarted[:3] == rows
             assert restarted[3]["seq"] == 4
+
+    asyncio.run(run())
+
+
+def test_innings_completion_early_wickets_and_cycle_restart(monkeypatch):
+    outcomes = iter([1] * 12 + ["wicket", "wide", "wicket", 4])
+    monkeypatch.setattr(simulator.random, "choice", lambda _: next(outcomes))
+
+    async def run():
+        async with simulation_match() as (conn, match_id):
+            innings_one = [await simulator.generate_delivery(conn, match_id) for _ in range(12)]
+            assert [row["over_number"] for row in innings_one] == [1] * 6 + [2] * 6
+            innings_two = [await simulator.generate_delivery(conn, match_id) for _ in range(3)]
+            assert {(row["cycle_id"], row["innings"], row["over_number"]) for row in innings_two} == {(1, 2, 1)}
+            assert [row["is_legal"] for row in innings_two] == [True, False, True]
+
+            reopened = await asyncpg.connect(os.environ["TEST_DATABASE_URL"])
+            try:
+                start = await simulator.generate_delivery(reopened, match_id)
+            finally:
+                await reopened.close()
+            assert (start["seq"], start["cycle_id"], start["innings"], start["over_number"]) == (16, 2, 1, 1)
+            assert [
+                (await calculate_innings_score(conn, match_id=match_id, cycle_id=cycle, innings=innings)).total_runs
+                for cycle, innings in [(1, 1), (1, 2), (2, 1)]
+            ] == [12, 1, 4]
 
     asyncio.run(run())
