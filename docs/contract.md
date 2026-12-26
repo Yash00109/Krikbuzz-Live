@@ -48,4 +48,4 @@ An authenticated admin can request one additional delivery with `POST /api/match
 
 `/ws?matchId=<id>&since=<seq>` is a public match subscription. It requires exactly one known match ID. An optional cursor uses the history endpoint's integer syntax and must be at or below the match's latest sequence. An invalid cursor or unknown match rejects the upgrade with HTTP 403.
 
-The application sends each newly committed delivery as a JSON message with `type: "ball"` and the same fields as the history API, including a top-level integer `seq`. Each socket reads committed PostgreSQL rows in sequence order and sends independently of other clients.
+The application sends each delivery as a JSON message with `type: "ball"` and the same fields as the history API, including a top-level integer `seq`. Omit `since` to follow new deliveries from the point of subscription. Set `since=N` to replay every stored delivery after `N` and then follow live deliveries in the same stream. Each socket advances its own cursor only after sending a row. Bounded reads control batch size and the stream continues until it catches up, including histories longer than 500 deliveries.

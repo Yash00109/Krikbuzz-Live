@@ -306,6 +306,11 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - Each application socket reads committed deliveries in match sequence using bounded queries and its own send loop. Frames carry `type: ball` and the stored ball fields at the top level. Idle sockets poll every 200 ms and stalled sends time out independently.
 - `python -m pytest -q backend/tests/test_live.py` reported **2 passed in 2.32s**. Two peers received the same three ordered balls while a third peer's send was deliberately paused. A different match received only its own delivery.
 
+### 27 December 2026 — Phase 17 full reconnect replay
+
+- The application WebSocket now starts from an explicit cursor and uses the same ordered PostgreSQL scan for replay and live delivery. Batches are limited for memory, with no history cap. Omitting the cursor follows live deliveries from subscription time.
+- `python -m pytest -q backend/tests/test_live.py backend/tests/test_balls.py` reported **8 passed in 5.22s**. The real Uvicorn endpoint replayed 520 stored deliveries and three more committed while the first frame was paused. It delivered 1–523 exactly once in order. A subsequent reconnect from 520 returned 521–523.
+
 ### Update template
 
 - Date / phase:

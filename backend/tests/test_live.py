@@ -10,6 +10,7 @@ from fastapi import WebSocket
 from websockets.asyncio.client import connect
 from websockets.exceptions import InvalidStatus
 
+from backend.app.balls import record_ball
 from backend.app.main import app
 from backend.app.simulator import generate_delivery
 from backend.tests.test_simulator import simulation_match
@@ -107,5 +108,49 @@ def test_committed_live_balls_are_ordered_and_match_isolated(monkeypatch):
                     finally:
                         release.set()
                     assert (await receive_ball(slow))["seq"] == 1
+
+    asyncio.run(run())
+
+
+def test_replay_over_500_deliveries_with_new_writes_during_replay(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", os.environ["TEST_DATABASE_URL"])
+
+    async def run():
+        release = asyncio.Event()
+        paused = asyncio.Event()
+        original_send = WebSocket.send_json
+
+        async def pause_after_first(ws, data):
+            await original_send(ws, data)
+            if ws.query_params.get("since") == "0" and data["seq"] == 1:
+                paused.set()
+                await release.wait()
+
+        monkeypatch.setattr(WebSocket, "send_json", pause_after_first)
+        async with simulation_match() as (conn, match_id):
+            async with conn.transaction():
+                for _ in range(520):
+                    await record_ball(
+                        conn, match_id=match_id, cycle_id=1, innings=1, over_number=1,
+                        batter="A", bowler="B", batter_runs=1, is_legal=True, is_wicket=False,
+                    )
+            async with loopback_server() as port:
+                url = f"ws://127.0.0.1:{port}/ws?matchId={match_id}"
+                async with connect(url + "&since=0") as peer:
+                    received = [await receive_ball(peer)]
+                    try:
+                        await asyncio.wait_for(paused.wait(), 3)
+                        for _ in range(3):
+                            await generate_delivery(conn, match_id)
+                    finally:
+                        release.set()
+                    for _ in range(522):
+                        received.append(await receive_ball(peer))
+                    assert [ball["seq"] for ball in received] == list(range(1, 524))
+                    assert all(ball["type"] == "ball" and ball["match_id"] == match_id for ball in received)
+                    with pytest.raises(TimeoutError):
+                        await asyncio.wait_for(peer.recv(), 0.3)
+                async with connect(url + "&since=520") as reconnected:
+                    assert [(await receive_ball(reconnected))["seq"] for _ in range(3)] == [521, 522, 523]
 
     asyncio.run(run())

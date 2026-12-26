@@ -169,7 +169,7 @@ async def match_socket(socket: WebSocket):
             await socket.close(code=1008)
             return
         await socket.accept()
-        await send_ball_stream(socket, conn, match_id, latest)
+        await send_ball_stream(socket, conn, match_id, latest if since is None else since)
 
 
 # --- protected match routes ---
