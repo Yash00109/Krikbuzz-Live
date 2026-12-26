@@ -69,3 +69,5 @@ The delivery that closes an over settles its predictions in the same transaction
 Authenticated users can post `{"text":"Great shot!"}` to `POST /api/matches/{id}/chat`. Text is trimmed and must contain 1–500 characters. HTTP 201 returns the stored message with its ID, match, public sender name and ID, text, and creation time. Connected peers of that match receive the same fields in a WebSocket `chat` event.
 
 An account can publish up to five messages across all matches in a rolling ten-second window. HTTP 429 includes a `Retry-After` header in seconds. Concurrent requests share the same database-enforced window.
+
+The configured AI provider must approve the text before it is stored or streamed. Abusive messages return HTTP 422. Provider failures, invalid decisions and missing configuration return HTTP 503 and leave no message or live event.

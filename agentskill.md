@@ -344,6 +344,11 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - Added a PostgreSQL account row lock and a per-user rolling window across matches. Rate-limited requests return 429 and Retry-After.
 - PostgreSQL command `python -m pytest -q backend/tests/test_chat.py backend/tests/test_leaderboard.py`: **3 passed in 5.10s**. Ten concurrent attempts across two matches accepted five and rejected five. The window reopened when the oldest message reached ten seconds.
 
+### 27 December 2026 — Phase 24 Require AI approval before publishing chat
+
+- Added a server-only provider client. OpenRouter defaults to its free router and a configurable compatible endpoint is available. Chat returns 422 for a block and 503 for a missing/unavailable provider or an invalid decision. Rejected text is absent from PostgreSQL and the event stream.
+- PostgreSQL command `python -m pytest -q backend/tests/test_chat.py backend/tests/test_auth.py backend/tests/test_leaderboard.py`: **5 passed in 7.67s** with deterministic provider answers. A separate two-request OpenRouter free-router smoke allowed a synthetic cricket message and blocked a synthetic abusive message.
+
 ### Update template
 
 - Date / phase:
