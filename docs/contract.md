@@ -63,3 +63,7 @@ The delivery that closes an over settles its predictions in the same transaction
 ## Leaderboard
 
 `GET /api/matches/{id}/leaderboard` returns `{match_id,cycle_id,entries}`. It defaults to the latest persisted delivery's cycle, or cycle 1 before play. Pass `cycle_id` to request a historical cycle. Only settled points count. Entries include public user ID, name, points and rank, ordered by points descending and user ID ascending. Tied scores share the same competition rank. An over that changes settled predictions publishes the updated cycle leaderboard with WebSocket type `leaderboard` after its closing delivery.
+
+## Chat
+
+Authenticated users can post `{"text":"Great shot!"}` to `POST /api/matches/{id}/chat`. Text is trimmed and must contain 1–500 characters. HTTP 201 returns the stored message with its ID, match, public sender name and ID, text, and creation time. Connected peers of that match receive the same fields in a WebSocket `chat` event.

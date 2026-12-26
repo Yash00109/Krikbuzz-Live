@@ -1,0 +1,56 @@
+import asyncio
+import json
+import os
+
+import asyncpg
+import httpx
+import pytest
+from websockets.asyncio.client import connect
+
+from backend.tests.test_live import loopback_server
+from backend.tests.test_predictions import fan_session
+from backend.tests.test_simulator import simulation_match
+
+
+pytestmark = pytest.mark.skipif(not os.getenv("TEST_DATABASE_URL"), reason="requires migrated PostgreSQL")
+
+
+def test_chat_persistence_and_match_isolated_delivery(monkeypatch):
+    url = os.environ["TEST_DATABASE_URL"]
+    monkeypatch.setenv("DATABASE_URL", url)
+
+    async def run():
+        async with simulation_match() as (conn, match_id), simulation_match() as (_, other_id):
+            async with loopback_server() as port, httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}") as http:
+                ws = f"ws://127.0.0.1:{port}/ws?matchId="
+                path = f"/api/matches/{match_id}/chat"
+                async with (
+                    fan_session(http, conn) as (headers, user_id),
+                    connect(ws + match_id) as first,
+                    connect(ws + match_id) as second,
+                    connect(ws + other_id) as isolated,
+                ):
+                    assert (await http.post(path, json={"text": "Hi"})).status_code == 401
+                    assert (await http.post(path, headers=headers, json={"text": "  "})).status_code == 422
+                    result = await http.post(path, headers=headers, json={"text": "  Great shot!  "})
+                    assert result.status_code == 201
+                    message = result.json()
+                    assert message["text"] == "Great shot!" and message["user_id"] == user_id
+                    updates = await asyncio.wait_for(asyncio.gather(first.recv(), second.recv()), 3)
+                    for raw in updates:
+                        frame = json.loads(raw)
+                        assert frame.pop("type") == "chat"
+                        assert frame.pop("event_id") > 0
+                        assert frame == message
+                    with pytest.raises(TimeoutError):
+                        await asyncio.wait_for(isolated.recv(), 0.3)
+                    fresh = await asyncpg.connect(url)
+                    try:
+                        assert await fresh.fetchval(
+                            "SELECT text FROM public.chat_messages WHERE id=$1 AND match_id=$2",
+                            message["id"], match_id,
+                        ) == "Great shot!"
+                    finally:
+                        await fresh.close()
+
+    asyncio.run(run())

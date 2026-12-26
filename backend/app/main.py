@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, BeforeValidator
 
 from .auth import UserModel, get_current_admin, get_current_fan, get_current_user
+from .chat import ChatMessage, ChatRequest, post_message
 from .events import events_after
 from .leaderboard import leaderboard
 from .predictions import PredictionReceipt, PredictionRequest, create_prediction
@@ -217,3 +218,10 @@ async def submit_prediction(
     conn=Depends(database),
 ) -> PredictionReceipt:
     return await create_prediction(conn, match_id, current.id, prediction)
+
+
+@app.post("/api/matches/{match_id}/chat", status_code=201)
+async def match_chat(
+    match_id: str, body: ChatRequest, user: UserModel = Depends(get_current_user), conn=Depends(database)
+) -> ChatMessage:
+    return await post_message(conn, match_id, user, body.text)

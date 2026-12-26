@@ -334,6 +334,11 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - Added settled-point totals with stable tied ranks and historical cycle selection. Closing deliveries publish an ordered leaderboard event when scoring changes.
 - PostgreSQL command `python -m pytest -q backend/tests/test_leaderboard.py backend/tests/test_settlement.py backend/tests/test_live.py`: **9 passed, 1 opt-in check skipped in 5.42s**. Verified two overs, three fans, ties, empty and unknown matches, cycle scope, retry and loopback updates. Migrations reapplied.
 
+### 27 December 2026 — Phase 22 Store and stream match chat
+
+- Added authenticated chat posting, migration 009 and a match-specific WebSocket event in the same transaction as the message.
+- PostgreSQL command `python -m pytest -q backend/tests/test_chat.py backend/tests/test_leaderboard.py backend/tests/test_auth.py`: **3 passed in 5.12s**. Two concurrent Uvicorn peers received the same message, another match received none, and a fresh database connection read the stored text. AI approval is introduced in Phase 24.
+
 ### Update template
 
 - Date / phase:
