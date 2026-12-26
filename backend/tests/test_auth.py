@@ -49,7 +49,7 @@ def test_auth_me_and_protected_routes(monkeypatch):
                     assert response.json() == session["user"] | {"role": role}
 
                 prediction = {"innings": 1, "over": 1, "bucket": "0-5"}
-                assert (await client.post(prediction_path, headers=fan_headers, json=prediction)).status_code == 200
+                assert (await client.post(prediction_path, headers=fan_headers, json=prediction)).status_code == 201
                 assert (await client.post(simulation_path, headers=fan_headers)).status_code == 403
                 simulated = await client.post(simulation_path, headers=admin_headers)
                 assert simulated.status_code == 200

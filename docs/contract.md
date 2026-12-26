@@ -49,3 +49,9 @@ An authenticated admin can request one additional delivery with `POST /api/match
 `/ws?matchId=<id>&since=<seq>` is a public match subscription. It requires exactly one known match ID. An optional cursor uses the history endpoint's integer syntax and must be at or below the match's latest sequence. An invalid cursor or unknown match rejects the upgrade with HTTP 403.
 
 The application sends each delivery as a JSON message with `type: "ball"` and the same fields as the history API, including a top-level integer `seq`. Omit `since` to follow new deliveries from the point of subscription. Set `since=N` to replay every stored delivery after `N` and then follow live deliveries in the same stream. Each socket advances its own cursor only after sending a row. Bounded reads control batch size and the stream continues until it catches up, including histories longer than 500 deliveries.
+
+## Predictions
+
+An authenticated fan submits `{"innings":1,"over":1,"bucket":"0-5"}` to `POST /api/matches/{match_id}/predictions`. Innings and over are positive JSON integers. Allowed buckets are `0-5`, `6-10` and `11+`. HTTP 201 returns the prediction's `id`, `match_id`, `cycle_id`, `innings`, `over` and `bucket`. The server takes the fan identity from the bearer token and the cycle from the stored match state.
+
+The only eligible over is the next unstarted over in the innings that will receive the next delivery. Once an over starts, only its immediate successor in that innings is eligible. When the final over is in progress, submissions reopen when the next innings or cycle is ready. An unknown match returns 404, invalid input returns 422, and an ineligible over or existing prediction returns 409.

@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, BeforeValidator
 
 from .auth import UserModel, get_current_admin, get_current_fan, get_current_user
+from .predictions import PredictionReceipt, PredictionRequest, create_prediction
 from .simulator import generate_delivery, simulator_lifespan
 from .signup import database, router
 
@@ -184,9 +185,11 @@ async def simulate_admin(
     return BallRecord(**dict(await generate_delivery(conn, match_id)))
 
 
-@app.post("/api/matches/{match_id}/predictions")
+@app.post("/api/matches/{match_id}/predictions", status_code=201)
 async def submit_prediction(
+    match_id: str,
+    prediction: PredictionRequest,
     current: UserModel = Depends(get_current_fan),
-) -> dict:
-    """Fan-only: submit a prediction bucket for the next over."""
-    return {"status": "prediction accepted", "fan": current.id}
+    conn=Depends(database),
+) -> PredictionReceipt:
+    return await create_prediction(conn, match_id, current.id, prediction)

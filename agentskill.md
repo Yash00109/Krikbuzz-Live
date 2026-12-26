@@ -311,6 +311,11 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - The application WebSocket now starts from an explicit cursor and uses the same ordered PostgreSQL scan for replay and live delivery. Batches are limited for memory, with no history cap. Omitting the cursor follows live deliveries from subscription time.
 - `python -m pytest -q backend/tests/test_live.py backend/tests/test_balls.py` reported **8 passed in 5.22s**. The real Uvicorn endpoint replayed 520 stored deliveries and three more committed while the first frame was paused. It delivered 1–523 exactly once in order. A subsequent reconnect from 520 returned 521–523.
 
+### 27 December 2026 — Phase 18 prediction submission
+
+- Added the fan-only prediction endpoint and migration 006. The request accepts the three specified buckets, stores the authenticated fan and current cycle, and returns HTTP 201 with the prediction receipt. Only the next unstarted over in the innings about to receive a delivery is eligible.
+- `python -m pytest -q backend/tests/test_predictions.py backend/tests/test_auth.py` reported **2 passed in 3.56s**. Verified validation, roles, eligibility, unknown match, and storage of a cycle 2 prediction under the authenticated user.
+
 ### Update template
 
 - Date / phase:
