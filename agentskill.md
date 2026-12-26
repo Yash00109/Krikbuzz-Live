@@ -355,6 +355,11 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - PostgreSQL command `python -m pytest -q backend/tests/test_commentary.py backend/tests/test_balls.py backend/tests/test_live.py backend/tests/test_simulator.py`: **11 passed, 1 opt-in check skipped in 11.38s**. Verified grounded input fields, failure and retry, competing workers, independent live deliveries, persistence and replay.
 - Real zero-cost OpenRouter smoke succeeded with `liquid/lfm-3-1.7b:free` for a synthetic four-run ball. The free router returned no usable content and the free Gemma route returned 429 in earlier probes. Sustained provider capacity for continuous commentary remains open.
 
+### 27 December 2026 — Phase 26 Calculate match facts from persisted innings
+
+- Added a single-snapshot facts endpoint for the live or selected stored cycle and innings. It returns scoring totals, tied top scorers, completed-over runs and a match-wide cursor. Unseen historical scopes return 404.
+- PostgreSQL command `python -m pytest -q backend/tests/test_facts.py backend/tests/test_scoring.py backend/tests/test_simulator.py`: **7 passed in 6.75s**. Covered empty, historical and current data, tied batter runs, extras, run rate, active overs and shortened final overs.
+
 ### Update template
 
 - Date / phase:

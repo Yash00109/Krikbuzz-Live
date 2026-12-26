@@ -12,6 +12,7 @@ from pydantic import BaseModel, BeforeValidator
 from .auth import UserModel, get_current_admin, get_current_fan, get_current_user
 from .chat import ChatMessage, ChatRequest, post_message
 from .events import events_after
+from .facts import get_match_facts
 from .leaderboard import leaderboard
 from .predictions import PredictionReceipt, PredictionRequest, create_prediction
 from .simulator import generate_delivery, simulator_lifespan
@@ -65,6 +66,16 @@ async def match_leaderboard(
     conn=Depends(database),
 ) -> dict:
     return await leaderboard(conn, match_id, cycle_id)
+
+
+@app.get("/api/matches/{match_id}/facts")
+async def match_facts(
+    match_id: str,
+    cycle_id: Annotated[int | None, Query(ge=1, le=MAX_BALL_SEQ)] = None,
+    innings: Annotated[int | None, Query(ge=1, le=2**31 - 1)] = None,
+    conn=Depends(database),
+) -> dict:
+    return await get_match_facts(conn, match_id, cycle_id, innings)
 
 
 class BallRecord(BaseModel):

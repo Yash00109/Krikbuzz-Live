@@ -77,3 +77,7 @@ The configured AI provider must approve the text before it is stored or streamed
 Each delivery queues one PostgreSQL commentary job. Enable the separate worker with `AI_COMMENTARY_ENABLED=1` after configuring a provider. It sends only delivery fields, retries provider failures with backoff, and stores one successful line per ball. Deliveries remain available while commentary is pending. The worker emits a `commentary` event with `match_id`, `seq` and `text`. Replayed balls also include any commentary already stored.
 
 WebSocket clients can include `afterEvent=<event_id>` to recover missed non-ball events. Omitting it starts those events at the subscription point. Ball and event cursors advance independently so a commentary update can refer to an already processed ball.
+
+## Match facts
+
+`GET /api/matches/{id}/facts` returns an innings score, joint top scorers, completed-over runs and a match-wide `last_seq` from one database snapshot. It defaults to the latest stored cycle and innings. Optional `cycle_id` and `innings` select a stored scope. A fresh match shows a zero score for cycle 1, innings 1. Other unseen scopes return 404. A shortened final over counts as complete when the innings ends.
