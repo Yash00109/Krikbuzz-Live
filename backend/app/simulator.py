@@ -8,6 +8,7 @@ import asyncpg
 from fastapi import HTTPException
 
 from .balls import record_ball
+from .settlement import settle_over, void_unplayed_overs
 from .signup import database
 
 
@@ -72,7 +73,7 @@ async def generate_delivery(conn: asyncpg.Connection, match_id: str) -> asyncpg.
         outcome = random.choice((0, 1, 1, 2, 4, 6, "wide", "wicket"))
         batting_side = "Home" if position.innings == 1 else "Away"
         bowling_side = "Away" if position.innings == 1 else "Home"
-        return await record_ball(
+        ball = await record_ball(
             conn, match_id=match_id, cycle_id=position.cycle_id,
             innings=position.innings, over_number=position.over_number,
             batter=f"{batting_side} Batter {position.wickets + 1}", bowler=f"{bowling_side} Bowler",
@@ -81,6 +82,14 @@ async def generate_delivery(conn: asyncpg.Connection, match_id: str) -> asyncpg.
             extra_type="wide" if outcome == "wide" else None,
             is_legal=outcome != "wide", is_wicket=outcome == "wicket",
         )
+        legal_balls = position.legal_balls + int(ball["is_legal"])
+        wickets = position.wickets + int(ball["is_wicket"])
+        ended = innings_complete(legal_balls, wickets)
+        if ended or (ball["is_legal"] and legal_balls % BALLS_PER_OVER == 0):
+            await settle_over(conn, match_id, position.cycle_id, position.innings, position.over_number)
+        if ended:
+            await void_unplayed_overs(conn, match_id, position.cycle_id, position.innings, position.over_number)
+        return ball
 
 
 async def run_simulator(match_id: str = "demo", interval: float = DELIVERY_INTERVAL):

@@ -40,7 +40,7 @@ Each record includes `match_id`, `seq`, `cycle_id`, `innings`, `over_number`, `b
 
 ## Demo match format
 
-Each demo cycle has two innings. Each innings ends after 12 legal deliveries or two wickets, whichever comes first. An over contains six legal deliveries, and a wide adds one extra without consuming a legal ball. The second innings uses the same limits regardless of the first innings score. After the second innings the next delivery begins cycle `cycle_id + 1`. Sequence numbers increase across every innings and cycle. The simulator derives the current position from persisted deliveries on restart.
+The application starts the demo simulator automatically. It targets one delivery every 2.5 seconds, with a PostgreSQL advisory lock selecting one automatic owner. Each demo cycle has two innings. Each innings ends after 12 legal deliveries or two wickets, whichever comes first. An over contains six legal deliveries, and a wide adds one extra without consuming a legal ball. The second innings uses the same limits regardless of the first innings score. After the second innings the next delivery begins cycle `cycle_id + 1`. Sequence numbers increase across every innings and cycle. The simulator derives the current position from persisted deliveries on restart.
 
 An authenticated admin can request one additional delivery with `POST /api/matches/{match_id}/simulate`. HTTP 200 returns the persisted ball using the history record shape. The request needs no body. Anonymous callers receive 401, fans receive 403 and admins requesting an unknown match receive 404. Admin and automatic deliveries serialize on the match lock.
 
@@ -57,3 +57,5 @@ An authenticated fan submits `{"innings":1,"over":1,"bucket":"0-5"}` to `POST /a
 The only eligible over is the next unstarted over in the innings that will receive the next delivery. Once an over starts, only its immediate successor in that innings is eligible. When the final over is in progress, submissions reopen when the next innings or cycle is ready. An unknown match returns 404, invalid input returns 422, and an ineligible over or existing prediction returns 409.
 
 The first stored delivery locks its over, including a wide or no-ball. A shared PostgreSQL match lock serializes that delivery with prediction submission. Each fan can submit only once per match, cycle, innings and over.
+
+The delivery that closes an over settles its predictions in the same transaction. The actual bucket uses all runs scored in that over, including extras. A correct prediction earns 10 points, either adjacent bucket earns 3, and the remaining bucket earns 0. An over shortened by the end of an innings is scored using the deliveries actually bowled. Predictions for an over that never starts are voided with 0 points and no actual bucket. Retrying settlement preserves the original points and settlement timestamp.

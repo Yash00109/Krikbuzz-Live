@@ -35,7 +35,7 @@ The [local audit report](docs/phase-4-poc-audit.md) records commands, object ide
 
 ## Current known state
 
-A starter ZIP named `Krikbuzz-Live.zip` was created during Phase 0. The repository now contains the FastAPI health, authentication, match listing and ball history routes, PostgreSQL delivery storage, innings score calculation, deployment preparation and local Cloudflare proofs of concept. Backend work is verified locally through Phase 11. Hosted deployment, Neon connectivity, WebSocket replay beyond 500 balls and the public 50-client test remain open. The next core phase is Phase 12, the simulator.
+A starter ZIP named `Krikbuzz-Live.zip` was created during Phase 0. The FastAPI and PostgreSQL backend now runs the demo, persists and scores deliveries, supports admin simulation, streams and replays matches over WebSocket, and accepts, locks and settles fan predictions. Backend work is verified locally through Phase 20. Hosted deployment, Neon connectivity and the public 50-client test remain open. The next core phase is Phase 21, the leaderboard.
 
 ## Assessment requirements
 
@@ -161,10 +161,10 @@ Test contract response shapes; roles and credential failures; sequence ordering 
 Update this section after meaningful work. Inspect Git status and source before using this record because it may be stale.
 
 - **Last verified:** 27 December 2026, Windows workspace with local PostgreSQL 18.
-- **Completed:** Phase 11 ball history retrieval from PostgreSQL.
-- **Open blockers:** Hosted deployment, Neon connectivity, WebSocket replay beyond 500 balls and the public 50-client test.
-- **Next core phase:** Phase 12, the simulator.
-- **Test results:** 15 backend tests passed, including a full 512-delivery history across two cycles.
+- **Completed:** Phase 20 transactional prediction scoring for the application simulator.
+- **Open blockers:** Hosted deployment, Neon connectivity and the public 50-client test. The separate Cloudflare proof of concept still retains 500 deliveries.
+- **Next core phase:** Phase 21, the leaderboard.
+- **Test results:** 29 backend tests passed, including a real Uvicorn fan journey and 50 loopback clients.
 
 ### 21 December 2026 — Phase 0 local review
 
@@ -320,6 +320,14 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 
 - Prediction eligibility and insertion now share the same PostgreSQL match lock as delivery creation. The unique constraint permits one prediction per fan, match, cycle, innings and over. The first delivery locks its over even when it is illegal.
 - `python -m pytest -q backend/tests/test_predictions.py backend/tests/test_balls.py` reported **8 passed in 5.71s**. Simultaneous duplicates returned 201 and 409. PostgreSQL confirmed a submission waited behind an uncommitted wide; after the wide committed the late submission returned 409. Existing delivery concurrency tests also passed.
+
+### 27 December 2026 — Phase 20 settlement and final local verification
+
+- Added migration 007. The closing transaction scores predictions from persisted runs including extras. Exact buckets score 10 and either adjacent bucket scores 3. An innings-ending partial over uses the runs actually scored and an unplayed over is voided for zero points. Settlement updates only unsettled rows.
+- `python -m pytest -q backend/tests/test_settlement.py backend/tests/test_predictions.py` reported **8 passed in 4.88s**. Tests covered all nine bucket combinations, extras moving totals across boundaries, concurrent settlement retries, unchanged results after migration reapplication, incomplete and unplayed overs, and rollback of both the closing ball and points on a settlement failure.
+- Reapplied migrations 1–7 twice against a disposable PostgreSQL 18 database. Version timestamps and the demo ID matched across runs. With `TEST_DATABASE_URL` set to that database and `RUN_LOCAL_LIVE_CHECK=1`, `python -m pytest -q -s backend/tests` reported **29 passed in 47.73s**. The real Uvicorn loopback fan journey rejected self-assigned admin and fan simulation, authenticated the fan, recorded an over-2 prediction, reconnected from sequence 1, rejected a late request after sequence 7, and settled 10 points at sequence 12.
+- The local 50-client sample under Windows, Uvicorn and PostgreSQL 18 delivered four balls per client and 200 frames total. Missing, duplicate and out-of-order counts were zero. Generation-to-receipt latency was 67.1 ms median, 200.5 ms p95 and 200.5 ms maximum. The 11 measured demo generation gaps ranged from 2.485 to 2.531 seconds with a deterministic one-run outcome and the normal simulator timer. These measurements apply to the loopback sample.
+- Verified local environment files are ignored, inspected tracked paths for local settings and key files, and scanned tracked text for selected credential patterns. No matches were found. Hosted deployment, Neon connectivity and the public 50-client test remain open. The next core phase is the leaderboard.
 
 ### Update template
 
