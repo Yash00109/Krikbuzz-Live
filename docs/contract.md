@@ -71,3 +71,9 @@ Authenticated users can post `{"text":"Great shot!"}` to `POST /api/matches/{id}
 An account can publish up to five messages across all matches in a rolling ten-second window. HTTP 429 includes a `Retry-After` header in seconds. Concurrent requests share the same database-enforced window.
 
 The configured AI provider must approve the text before it is stored or streamed. Abusive messages return HTTP 422. Provider failures, invalid decisions and missing configuration return HTTP 503 and leave no message or live event.
+
+## Commentary
+
+Each delivery queues one PostgreSQL commentary job. Enable the separate worker with `AI_COMMENTARY_ENABLED=1` after configuring a provider. It sends only delivery fields, retries provider failures with backoff, and stores one successful line per ball. Deliveries remain available while commentary is pending. The worker emits a `commentary` event with `match_id`, `seq` and `text`. Replayed balls also include any commentary already stored.
+
+WebSocket clients can include `afterEvent=<event_id>` to recover missed non-ball events. Omitting it starts those events at the subscription point. Ball and event cursors advance independently so a commentary update can refer to an already processed ball.

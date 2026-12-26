@@ -32,7 +32,7 @@ async def record_ball(
             ON CONFLICT (match_id) DO UPDATE
             SET last_seq = match_ball_sequences.last_seq + 1
             RETURNING match_id, last_seq
-        )
+        ), inserted AS (
         INSERT INTO public.balls (
             match_id, seq, cycle_id, innings, over_number, batter, bowler,
             batter_runs, extra_runs, extra_type, is_legal, is_wicket, "timestamp"
@@ -42,6 +42,10 @@ async def record_ball(
         FROM allocation
         RETURNING match_id, seq, cycle_id, innings, over_number, batter, bowler,
                   batter_runs, extra_runs, extra_type, is_legal, is_wicket, "timestamp"
+        ), queued AS (
+            INSERT INTO public.ball_commentary(match_id, seq) SELECT match_id, seq FROM inserted
+        )
+        SELECT * FROM inserted
         """,
         match_id,
         cycle_id,

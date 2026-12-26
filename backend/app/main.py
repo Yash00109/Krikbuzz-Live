@@ -131,8 +131,9 @@ async def send_ball_stream(socket: WebSocket, conn, match_id: str, cursor: int, 
         while not receiver.done():
             rows = await conn.fetch(
                 """
-                SELECT * FROM public.balls
-                WHERE match_id=$1 AND seq>$2 ORDER BY seq LIMIT 256
+                SELECT b.*, c.text AS commentary FROM public.balls b
+                LEFT JOIN public.ball_commentary c USING (match_id, seq)
+                WHERE b.match_id=$1 AND b.seq>$2 ORDER BY b.seq LIMIT 256
                 """,
                 match_id, cursor,
             )
@@ -140,8 +141,11 @@ async def send_ball_stream(socket: WebSocket, conn, match_id: str, cursor: int, 
                 if receiver.done():
                     return
                 ball = BallRecord(**dict(row))
+                frame = {"type": "ball", **ball.model_dump(mode="json")}
+                if row["commentary"] is not None:
+                    frame["commentary"] = row["commentary"]
                 async with asyncio.timeout(5):
-                    await socket.send_json({"type": "ball", **ball.model_dump(mode="json")})
+                    await socket.send_json(frame)
                 cursor = ball.seq
             delivered = False
             for event in await events_after(conn, match_id, event_cursor):
@@ -168,11 +172,13 @@ async def send_ball_stream(socket: WebSocket, conn, match_id: str, cursor: int, 
 async def match_socket(socket: WebSocket):
     match_ids = socket.query_params.getlist("matchId")
     cursors = socket.query_params.getlist("since")
+    event_cursors = socket.query_params.getlist("afterEvent")
     try:
-        if len(match_ids) != 1 or not match_ids[0] or len(cursors) > 1:
+        if len(match_ids) != 1 or not match_ids[0] or len(cursors) > 1 or len(event_cursors) > 1:
             raise ValueError
         since = parse_ball_cursor(cursors[0]) if cursors else None
-        if since is not None and since > MAX_BALL_SEQ:
+        after_event = parse_ball_cursor(event_cursors[0]) if event_cursors else None
+        if any(cursor is not None and cursor > MAX_BALL_SEQ for cursor in (since, after_event)):
             raise ValueError
     except ValueError:
         await socket.close(code=1008)
@@ -189,12 +195,17 @@ async def match_socket(socket: WebSocket):
             """,
             match_id,
         )
-        if position is None or (since is not None and since > position["latest"]):
+        if (
+            position is None
+            or (since is not None and since > position["latest"])
+            or (after_event is not None and after_event > position["event_cursor"])
+        ):
             await socket.close(code=1008)
             return
         await socket.accept()
         await send_ball_stream(
-            socket, conn, match_id, position["latest"] if since is None else since, position["event_cursor"]
+            socket, conn, match_id, position["latest"] if since is None else since,
+            position["event_cursor"] if after_event is None else after_event,
         )
 
 

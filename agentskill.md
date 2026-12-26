@@ -349,6 +349,12 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - Added a server-only provider client. OpenRouter defaults to its free router and a configurable compatible endpoint is available. Chat returns 422 for a block and 503 for a missing/unavailable provider or an invalid decision. Rejected text is absent from PostgreSQL and the event stream.
 - PostgreSQL command `python -m pytest -q backend/tests/test_chat.py backend/tests/test_auth.py backend/tests/test_leaderboard.py`: **5 passed in 7.67s** with deterministic provider answers. A separate two-request OpenRouter free-router smoke allowed a synthetic cricket message and blocked a synthetic abusive message.
 
+### 27 December 2026 — Phase 25 Generate durable commentary asynchronously
+
+- Migration 010 queues existing and new deliveries. The opt-in worker claims rows with SKIP LOCKED, retries provider failures with backoff and stores one successful line and event per ball. Ball writes and WebSocket delivery continue while AI is pending. Replays include persisted commentary and can resume non-ball events with afterEvent. An interrupted provider call can be repeated before PostgreSQL records success.
+- PostgreSQL command `python -m pytest -q backend/tests/test_commentary.py backend/tests/test_balls.py backend/tests/test_live.py backend/tests/test_simulator.py`: **11 passed, 1 opt-in check skipped in 11.38s**. Verified grounded input fields, failure and retry, competing workers, independent live deliveries, persistence and replay.
+- Real zero-cost OpenRouter smoke succeeded with `liquid/lfm-3-1.7b:free` for a synthetic four-run ball. The free router returned no usable content and the free Gemma route returned 429 in earlier probes. Sustained provider capacity for continuous commentary remains open.
+
 ### Update template
 
 - Date / phase:

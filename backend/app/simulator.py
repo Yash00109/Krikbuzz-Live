@@ -1,13 +1,15 @@
 import asyncio
 import logging
 import random
-from contextlib import aclosing, asynccontextmanager, suppress
+from contextlib import aclosing, asynccontextmanager
 from dataclasses import dataclass
 
 import asyncpg
 from fastapi import HTTPException
 
 from .balls import record_ball
+from .ai import ai_setting
+from .commentary import commentary_worker
 from .events import publish_event
 from .leaderboard import leaderboard
 from .settlement import settle_over, void_unplayed_overs
@@ -116,10 +118,12 @@ async def run_simulator(match_id: str = "demo", interval: float = DELIVERY_INTER
 
 @asynccontextmanager
 async def simulator_lifespan(app):
-    task = asyncio.create_task(run_simulator())
+    tasks = [asyncio.create_task(run_simulator())]
+    if ai_setting("AI_COMMENTARY_ENABLED") == "1":
+        tasks.append(asyncio.create_task(commentary_worker()))
     try:
         yield
     finally:
-        task.cancel()
-        with suppress(asyncio.CancelledError):
-            await task
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
