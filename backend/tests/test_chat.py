@@ -8,6 +8,7 @@ import pytest
 from websockets.asyncio.client import connect
 
 from backend.tests.test_live import loopback_server
+from backend.app.main import app
 from backend.tests.test_predictions import fan_session
 from backend.tests.test_simulator import simulation_match
 
@@ -52,5 +53,31 @@ def test_chat_persistence_and_match_isolated_delivery(monkeypatch):
                         ) == "Great shot!"
                     finally:
                         await fresh.close()
+
+    asyncio.run(run())
+
+
+def test_chat_limit_is_atomic_across_matches_and_reopens_after_ten_seconds(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", os.environ["TEST_DATABASE_URL"])
+
+    async def run():
+        async with simulation_match() as (conn, match_id), simulation_match() as (_, other_id), httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test",
+        ) as http, fan_session(http, conn) as (headers, user_id):
+            paths = [f"/api/matches/{key}/chat" for key in (match_id, other_id)]
+            responses = await asyncio.gather(*(
+                http.post(paths[i % 2], headers=headers, json={"text": f"Comment {i}"}) for i in range(10)
+            ))
+            assert sorted(response.status_code for response in responses) == [201] * 5 + [429] * 5
+            assert all(1 <= int(response.headers["Retry-After"]) <= 10 for response in responses if response.status_code == 429)
+            assert await conn.fetchval("SELECT count(*) FROM public.chat_messages WHERE user_id=$1", user_id) == 5
+            await conn.execute(
+                """
+                UPDATE public.chat_messages SET created_at=clock_timestamp()-interval '10 seconds'
+                WHERE id=(SELECT id FROM public.chat_messages WHERE user_id=$1 ORDER BY created_at LIMIT 1)
+                """, user_id,
+            )
+            assert (await http.post(paths[0], headers=headers, json={"text": "Window reopened"})).status_code == 201
+            assert (await http.post(paths[1], headers=headers, json={"text": "Blocked again"})).status_code == 429
 
     asyncio.run(run())

@@ -339,6 +339,11 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - Added authenticated chat posting, migration 009 and a match-specific WebSocket event in the same transaction as the message.
 - PostgreSQL command `python -m pytest -q backend/tests/test_chat.py backend/tests/test_leaderboard.py backend/tests/test_auth.py`: **3 passed in 5.12s**. Two concurrent Uvicorn peers received the same message, another match received none, and a fresh database connection read the stored text. AI approval is introduced in Phase 24.
 
+### 27 December 2026 — Phase 23 Enforce the rolling chat rate limit
+
+- Added a PostgreSQL account row lock and a per-user rolling window across matches. Rate-limited requests return 429 and Retry-After.
+- PostgreSQL command `python -m pytest -q backend/tests/test_chat.py backend/tests/test_leaderboard.py`: **3 passed in 5.10s**. Ten concurrent attempts across two matches accepted five and rejected five. The window reopened when the oldest message reached ten seconds.
+
 ### Update template
 
 - Date / phase:
