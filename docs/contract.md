@@ -59,3 +59,7 @@ The only eligible over is the next unstarted over in the innings that will recei
 The first stored delivery locks its over, including a wide or no-ball. A shared PostgreSQL match lock serializes that delivery with prediction submission. Each fan can submit only once per match, cycle, innings and over.
 
 The delivery that closes an over settles its predictions in the same transaction. The actual bucket uses all runs scored in that over, including extras. A correct prediction earns 10 points, either adjacent bucket earns 3, and the remaining bucket earns 0. An over shortened by the end of an innings is scored using the deliveries actually bowled. Predictions for an over that never starts are voided with 0 points and no actual bucket. Retrying settlement preserves the original points and settlement timestamp.
+
+## Leaderboard
+
+`GET /api/matches/{id}/leaderboard` returns `{match_id,cycle_id,entries}`. It defaults to the latest persisted delivery's cycle, or cycle 1 before play. Pass `cycle_id` to request a historical cycle. Only settled points count. Entries include public user ID, name, points and rank, ordered by points descending and user ID ascending. Tied scores share the same competition rank. An over that changes settled predictions publishes the updated cycle leaderboard with WebSocket type `leaderboard` after its closing delivery.

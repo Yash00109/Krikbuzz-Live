@@ -1,4 +1,5 @@
 import asyncio
+import json
 from contextlib import aclosing
 from datetime import datetime
 from typing import Annotated
@@ -9,6 +10,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, BeforeValidator
 
 from .auth import UserModel, get_current_admin, get_current_fan, get_current_user
+from .events import events_after
+from .leaderboard import leaderboard
 from .predictions import PredictionReceipt, PredictionRequest, create_prediction
 from .simulator import generate_delivery, simulator_lifespan
 from .signup import database, router
@@ -53,6 +56,14 @@ class MatchList(BaseModel):
 async def list_matches(conn=Depends(database)) -> MatchList:
     rows = await conn.fetch("SELECT id, name FROM public.matches ORDER BY id")
     return MatchList(matches=[MatchSummary(id=row["id"], name=row["name"]) for row in rows])
+
+
+@app.get("/api/matches/{match_id}/leaderboard")
+async def match_leaderboard(
+    match_id: str, cycle_id: Annotated[int | None, Query(ge=1, le=MAX_BALL_SEQ)] = None,
+    conn=Depends(database),
+) -> dict:
+    return await leaderboard(conn, match_id, cycle_id)
 
 
 class BallRecord(BaseModel):
@@ -113,7 +124,7 @@ async def wait_for_disconnect(socket: WebSocket):
         pass
 
 
-async def send_ball_stream(socket: WebSocket, conn, match_id: str, cursor: int):
+async def send_ball_stream(socket: WebSocket, conn, match_id: str, cursor: int, event_cursor: int):
     receiver = asyncio.create_task(wait_for_disconnect(socket))
     try:
         while not receiver.done():
@@ -124,8 +135,6 @@ async def send_ball_stream(socket: WebSocket, conn, match_id: str, cursor: int):
                 """,
                 match_id, cursor,
             )
-            if not rows:
-                await asyncio.wait((receiver,), timeout=BALL_POLL_INTERVAL)
             for row in rows:
                 if receiver.done():
                     return
@@ -133,6 +142,18 @@ async def send_ball_stream(socket: WebSocket, conn, match_id: str, cursor: int):
                 async with asyncio.timeout(5):
                     await socket.send_json({"type": "ball", **ball.model_dump(mode="json")})
                 cursor = ball.seq
+            delivered = False
+            for event in await events_after(conn, match_id, event_cursor):
+                if event["after_seq"] > cursor or receiver.done():
+                    break
+                async with asyncio.timeout(5):
+                    await socket.send_json({
+                        "type": event["kind"], "event_id": event["id"], **json.loads(event["payload"])
+                    })
+                event_cursor = event["id"]
+                delivered = True
+            if not rows and not delivered:
+                await asyncio.wait((receiver,), timeout=BALL_POLL_INTERVAL)
     except WebSocketDisconnect:
         return
     except TimeoutError:
@@ -159,18 +180,21 @@ async def match_socket(socket: WebSocket):
     match_id = match_ids[0]
     async with aclosing(database()) as connections:
         conn = await anext(connections)
-        latest = await conn.fetchval(
+        position = await conn.fetchrow(
             """
-            SELECT coalesce((SELECT max(seq) FROM public.balls WHERE match_id=$1), 0)
+            SELECT coalesce((SELECT max(seq) FROM public.balls WHERE match_id=$1), 0) AS latest,
+                   coalesce((SELECT max(id) FROM public.match_events WHERE match_id=$1), 0) AS event_cursor
             FROM public.matches WHERE id=$1
             """,
             match_id,
         )
-        if latest is None or (since is not None and since > latest):
+        if position is None or (since is not None and since > position["latest"]):
             await socket.close(code=1008)
             return
         await socket.accept()
-        await send_ball_stream(socket, conn, match_id, latest if since is None else since)
+        await send_ball_stream(
+            socket, conn, match_id, position["latest"] if since is None else since, position["event_cursor"]
+        )
 
 
 # --- protected match routes ---

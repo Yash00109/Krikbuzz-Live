@@ -329,6 +329,11 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - The local 50-client sample under Windows, Uvicorn and PostgreSQL 18 delivered four balls per client and 200 frames total. Missing, duplicate and out-of-order counts were zero. Generation-to-receipt latency was 67.1 ms median, 200.5 ms p95 and 200.5 ms maximum. The 11 measured demo generation gaps ranged from 2.485 to 2.531 seconds with a deterministic one-run outcome and the normal simulator timer. These measurements apply to the loopback sample.
 - Verified local environment files are ignored, inspected tracked paths for local settings and key files, and scanned tracked text for selected credential patterns. No matches were found. Hosted deployment, Neon connectivity and the public 50-client test remain open. The next core phase is the leaderboard.
 
+### 27 December 2026 — Phase 21 Persist cycle leaderboard updates
+
+- Added settled-point totals with stable tied ranks and historical cycle selection. Closing deliveries publish an ordered leaderboard event when scoring changes.
+- PostgreSQL command `python -m pytest -q backend/tests/test_leaderboard.py backend/tests/test_settlement.py backend/tests/test_live.py`: **9 passed, 1 opt-in check skipped in 5.42s**. Verified two overs, three fans, ties, empty and unknown matches, cycle scope, retry and loopback updates. Migrations reapplied.
+
 ### Update template
 
 - Date / phase:

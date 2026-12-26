@@ -3,9 +3,9 @@ import asyncpg
 
 async def settle_over(
     conn: asyncpg.Connection, match_id: str, cycle_id: int, innings: int, over_number: int
-) -> None:
+) -> bool:
     """Set scores once for an over that the simulator has just closed."""
-    await conn.execute(
+    result = await conn.execute(
         """
         WITH totals AS (
             SELECT sum(batter_runs::bigint + extra_runs) AS runs
@@ -30,12 +30,13 @@ async def settle_over(
         """,
         match_id, cycle_id, innings, over_number,
     )
+    return result != "UPDATE 0"
 
 
 async def void_unplayed_overs(
     conn: asyncpg.Connection, match_id: str, cycle_id: int, innings: int, last_over: int
-) -> None:
-    await conn.execute(
+) -> bool:
+    result = await conn.execute(
         """
         UPDATE public.predictions
         SET points=0, settled_at=clock_timestamp()
@@ -43,3 +44,4 @@ async def void_unplayed_overs(
         """,
         match_id, cycle_id, innings, last_over,
     )
+    return result != "UPDATE 0"

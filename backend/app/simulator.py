@@ -8,6 +8,8 @@ import asyncpg
 from fastapi import HTTPException
 
 from .balls import record_ball
+from .events import publish_event
+from .leaderboard import leaderboard
 from .settlement import settle_over, void_unplayed_overs
 from .signup import database
 
@@ -85,10 +87,15 @@ async def generate_delivery(conn: asyncpg.Connection, match_id: str) -> asyncpg.
         legal_balls = position.legal_balls + int(ball["is_legal"])
         wickets = position.wickets + int(ball["is_wicket"])
         ended = innings_complete(legal_balls, wickets)
+        changed = False
         if ended or (ball["is_legal"] and legal_balls % BALLS_PER_OVER == 0):
-            await settle_over(conn, match_id, position.cycle_id, position.innings, position.over_number)
+            changed = await settle_over(conn, match_id, position.cycle_id, position.innings, position.over_number)
         if ended:
-            await void_unplayed_overs(conn, match_id, position.cycle_id, position.innings, position.over_number)
+            voided = await void_unplayed_overs(conn, match_id, position.cycle_id, position.innings, position.over_number)
+            changed = changed or voided
+        if changed:
+            board = await leaderboard(conn, match_id, position.cycle_id)
+            await publish_event(conn, match_id, "leaderboard", board, after_seq=ball["seq"])
         return ball
 
 
