@@ -1,8 +1,9 @@
+import asyncio
 from contextlib import aclosing
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket
+from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, BeforeValidator
@@ -14,6 +15,7 @@ from .signup import database, router
 app = FastAPI(lifespan=simulator_lifespan)
 app.include_router(router)
 MAX_BALL_SEQ = 2**63 - 1
+BALL_POLL_INTERVAL = 0.2
 
 
 @app.exception_handler(RequestValidationError)
@@ -105,6 +107,40 @@ async def list_balls(
     return BallHistory(balls=[BallRecord(**dict(row)) for row in rows if row["seq"] is not None])
 
 
+async def wait_for_disconnect(socket: WebSocket):
+    while (await socket.receive())["type"] != "websocket.disconnect":
+        pass
+
+
+async def send_ball_stream(socket: WebSocket, conn, match_id: str, cursor: int):
+    receiver = asyncio.create_task(wait_for_disconnect(socket))
+    try:
+        while not receiver.done():
+            rows = await conn.fetch(
+                """
+                SELECT * FROM public.balls
+                WHERE match_id=$1 AND seq>$2 ORDER BY seq LIMIT 256
+                """,
+                match_id, cursor,
+            )
+            if not rows:
+                await asyncio.wait((receiver,), timeout=BALL_POLL_INTERVAL)
+            for row in rows:
+                if receiver.done():
+                    return
+                ball = BallRecord(**dict(row))
+                async with asyncio.timeout(5):
+                    await socket.send_json({"type": "ball", **ball.model_dump(mode="json")})
+                cursor = ball.seq
+    except WebSocketDisconnect:
+        return
+    except TimeoutError:
+        await socket.close(code=1013)
+    finally:
+        receiver.cancel()
+        await asyncio.gather(receiver, return_exceptions=True)
+
+
 @app.websocket("/ws")
 async def match_socket(socket: WebSocket):
     match_ids = socket.query_params.getlist("matchId")
@@ -133,8 +169,7 @@ async def match_socket(socket: WebSocket):
             await socket.close(code=1008)
             return
         await socket.accept()
-        while (await socket.receive())["type"] != "websocket.disconnect":
-            pass
+        await send_ball_stream(socket, conn, match_id, latest)
 
 
 # --- protected match routes ---

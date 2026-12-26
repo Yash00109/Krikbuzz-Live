@@ -1,14 +1,17 @@
 import asyncio
+import json
 import os
 import socket
 from contextlib import asynccontextmanager
 
 import pytest
 import uvicorn
+from fastapi import WebSocket
 from websockets.asyncio.client import connect
 from websockets.exceptions import InvalidStatus
 
 from backend.app.main import app
+from backend.app.simulator import generate_delivery
 from backend.tests.test_simulator import simulation_match
 
 
@@ -57,5 +60,52 @@ def test_websocket_match_and_cursor_validation_and_disconnect(monkeypatch):
                         await asyncio.wait_for(await first.ping(), 2)
                     assert first.close_code == 1000
                     await asyncio.wait_for(await other.ping(), 2)
+
+    asyncio.run(run())
+
+
+async def receive_ball(peer):
+    return json.loads(await asyncio.wait_for(peer.recv(), 3))
+
+
+def test_committed_live_balls_are_ordered_and_match_isolated(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", os.environ["TEST_DATABASE_URL"])
+
+    async def run():
+        waiting, release = asyncio.Event(), asyncio.Event()
+        original_send = WebSocket.send_json
+
+        async def delay_one_peer(ws, data):
+            if ws.query_params.get("slow"):
+                waiting.set()
+                await release.wait()
+            await original_send(ws, data)
+
+        monkeypatch.setattr(WebSocket, "send_json", delay_one_peer)
+        async with simulation_match() as (conn, match_id), simulation_match() as (other_conn, other_id):
+            async with loopback_server() as port:
+                url = f"ws://127.0.0.1:{port}/ws?matchId="
+                async with (
+                    connect(url + match_id + "&slow=1") as slow,
+                    connect(url + match_id) as first,
+                    connect(url + match_id) as second,
+                    connect(url + other_id) as isolated,
+                ):
+                    try:
+                        for _ in range(3):
+                            await generate_delivery(conn, match_id)
+                        await generate_delivery(other_conn, other_id)
+                        await asyncio.wait_for(waiting.wait(), 3)
+                        for peer in (first, second):
+                            balls = [await receive_ball(peer) for _ in range(3)]
+                            assert [(b["type"], b["match_id"], b["seq"]) for b in balls] == [
+                                ("ball", match_id, seq) for seq in (1, 2, 3)
+                            ]
+                        assert (await receive_ball(isolated))["match_id"] == other_id
+                        with pytest.raises(TimeoutError):
+                            await asyncio.wait_for(isolated.recv(), 0.3)
+                    finally:
+                        release.set()
+                    assert (await receive_ball(slow))["seq"] == 1
 
     asyncio.run(run())

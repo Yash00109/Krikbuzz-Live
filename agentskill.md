@@ -301,6 +301,11 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - Added the public FastAPI WebSocket route, validating the match and cursor before accepting the upgrade. Connections are isolated by match and release their PostgreSQL session on disconnect. Added the runtime WebSocket dependency.
 - `python -m pytest -q backend/tests/test_live.py` reported **1 passed in 1.32s**. Used real loopback Uvicorn sockets to verify invalid upgrade rejection and an independent connection remaining healthy after its peer closed.
 
+### 27 December 2026 — Phase 16 live ball fan-out
+
+- Each application socket reads committed deliveries in match sequence using bounded queries and its own send loop. Frames carry `type: ball` and the stored ball fields at the top level. Idle sockets poll every 200 ms and stalled sends time out independently.
+- `python -m pytest -q backend/tests/test_live.py` reported **2 passed in 2.32s**. Two peers received the same three ordered balls while a third peer's send was deliberately paused. A different match received only its own delivery.
+
 ### Update template
 
 - Date / phase:
