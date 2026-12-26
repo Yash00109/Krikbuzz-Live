@@ -316,6 +316,11 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - Added the fan-only prediction endpoint and migration 006. The request accepts the three specified buckets, stores the authenticated fan and current cycle, and returns HTTP 201 with the prediction receipt. Only the next unstarted over in the innings about to receive a delivery is eligible.
 - `python -m pytest -q backend/tests/test_predictions.py backend/tests/test_auth.py` reported **2 passed in 3.56s**. Verified validation, roles, eligibility, unknown match, and storage of a cycle 2 prediction under the authenticated user.
 
+### 27 December 2026 — Phase 19 prediction locking and uniqueness
+
+- Prediction eligibility and insertion now share the same PostgreSQL match lock as delivery creation. The unique constraint permits one prediction per fan, match, cycle, innings and over. The first delivery locks its over even when it is illegal.
+- `python -m pytest -q backend/tests/test_predictions.py backend/tests/test_balls.py` reported **8 passed in 5.71s**. Simultaneous duplicates returned 201 and 409. PostgreSQL confirmed a submission waited behind an uncommitted wide; after the wide committed the late submission returned 409. Existing delivery concurrency tests also passed.
+
 ### Update template
 
 - Date / phase:

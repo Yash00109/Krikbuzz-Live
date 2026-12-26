@@ -4,7 +4,7 @@ import asyncpg
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from .simulator import OVERS_PER_INNINGS, next_delivery_position
+from .simulator import OVERS_PER_INNINGS, lock_match, next_delivery_position
 
 
 RunBucket = Literal["0-5", "6-10", "11+"]
@@ -28,8 +28,14 @@ class PredictionReceipt(PredictionRequest):
 async def create_prediction(
     conn: asyncpg.Connection, match_id: str, user_id: int, prediction: PredictionRequest
 ) -> PredictionReceipt:
-    if not await conn.fetchval("SELECT EXISTS (SELECT 1 FROM public.matches WHERE id=$1)", match_id):
-        raise HTTPException(404, "Match not found")
+    async with conn.transaction():
+        await lock_match(conn, match_id)
+        return await insert_eligible_prediction(conn, match_id, user_id, prediction)
+
+
+async def insert_eligible_prediction(
+    conn: asyncpg.Connection, match_id: str, user_id: int, prediction: PredictionRequest
+) -> PredictionReceipt:
     position = await next_delivery_position(conn, match_id)
     started = await conn.fetchval(
         """
@@ -41,7 +47,11 @@ async def create_prediction(
         match_id, position.cycle_id, position.innings, position.over_number,
     )
     eligible_over = position.over_number + int(started)
-    if prediction.innings != position.innings or prediction.over != eligible_over or eligible_over > OVERS_PER_INNINGS:
+    if (
+        prediction.innings != position.innings
+        or prediction.over != eligible_over
+        or eligible_over > OVERS_PER_INNINGS
+    ):
         raise HTTPException(409, "Only the next unstarted over in the current innings is eligible")
 
     row = await conn.fetchrow(

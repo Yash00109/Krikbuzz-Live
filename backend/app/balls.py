@@ -20,13 +20,15 @@ async def record_ball(
     timestamp: datetime | None = None,
 ) -> asyncpg.Record:
     """Store a delivery and return its row, including the match-wide sequence."""
-    # The counter upsert locks this match's counter until the transaction ends.
-    # Keeping both writes in one statement rolls back the counter on insert failure.
+    # Prediction submission takes the same match lock before checking eligibility.
+    # Keeping allocation and insertion in one statement rolls back the counter on failure.
     return await conn.fetchrow(
         """
-        WITH allocation AS (
+        WITH locked_match AS (
+            SELECT id FROM public.matches WHERE id=$1 FOR NO KEY UPDATE
+        ), allocation AS (
             INSERT INTO public.match_ball_sequences (match_id, last_seq)
-            VALUES ($1, 1)
+            VALUES (coalesce((SELECT id FROM locked_match), $1), 1)
             ON CONFLICT (match_id) DO UPDATE
             SET last_seq = match_ball_sequences.last_seq + 1
             RETURNING match_id, last_seq

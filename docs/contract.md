@@ -55,3 +55,5 @@ The application sends each delivery as a JSON message with `type: "ball"` and th
 An authenticated fan submits `{"innings":1,"over":1,"bucket":"0-5"}` to `POST /api/matches/{match_id}/predictions`. Innings and over are positive JSON integers. Allowed buckets are `0-5`, `6-10` and `11+`. HTTP 201 returns the prediction's `id`, `match_id`, `cycle_id`, `innings`, `over` and `bucket`. The server takes the fan identity from the bearer token and the cycle from the stored match state.
 
 The only eligible over is the next unstarted over in the innings that will receive the next delivery. Once an over starts, only its immediate successor in that innings is eligible. When the final over is in progress, submissions reopen when the next innings or cycle is ready. An unknown match returns 404, invalid input returns 422, and an ineligible over or existing prediction returns 409.
+
+The first stored delivery locks its over, including a wide or no-ball. A shared PostgreSQL match lock serializes that delivery with prediction submission. Each fan can submit only once per match, cycle, innings and over.
