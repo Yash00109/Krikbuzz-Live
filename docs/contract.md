@@ -41,3 +41,5 @@ Each record includes `match_id`, `seq`, `cycle_id`, `innings`, `over_number`, `b
 ## Demo match format
 
 Each demo cycle has two innings. Each innings ends after 12 legal deliveries or two wickets, whichever comes first. An over contains six legal deliveries, and a wide adds one extra without consuming a legal ball. The second innings uses the same limits regardless of the first innings score. After the second innings the next delivery begins cycle `cycle_id + 1`. Sequence numbers increase across every innings and cycle. The simulator derives the current position from persisted deliveries on restart.
+
+An authenticated admin can request one additional delivery with `POST /api/matches/{match_id}/simulate`. HTTP 200 returns the persisted ball using the history record shape. The request needs no body. Anonymous callers receive 401, fans receive 403 and admins requesting an unknown match receive 404. Admin and automatic deliveries serialize on the match lock.

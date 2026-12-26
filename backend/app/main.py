@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, BeforeValidator
 
 from .auth import UserModel, get_current_admin, get_current_fan, get_current_user
-from .simulator import simulator_lifespan
+from .simulator import generate_delivery, simulator_lifespan
 from .signup import database, router
 
 app = FastAPI(lifespan=simulator_lifespan)
@@ -106,9 +106,13 @@ async def list_balls(
 # --- protected match routes ---
 
 @app.post("/api/matches/{match_id}/simulate")
-async def simulate_admin(current: UserModel = Depends(get_current_admin)) -> dict:
-    """Admin-only: trigger a simulation for the match."""
-    return {"status": "simulation started", "admin": current.id}
+async def simulate_admin(
+    match_id: str,
+    _admin: UserModel = Depends(get_current_admin),
+    conn=Depends(database),
+) -> BallRecord:
+    """Persist one delivery through the same generator used by the automatic demo."""
+    return BallRecord(**dict(await generate_delivery(conn, match_id)))
 
 
 @app.post("/api/matches/{match_id}/predictions")
