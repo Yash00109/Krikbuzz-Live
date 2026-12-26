@@ -81,3 +81,5 @@ WebSocket clients can include `afterEvent=<event_id>` to recover missed non-ball
 ## Match facts
 
 `GET /api/matches/{id}/facts` returns an innings score, joint top scorers, completed-over runs and a match-wide `last_seq` from one database snapshot. It defaults to the latest stored cycle and innings. Optional `cycle_id` and `innings` select a stored scope. A fresh match shows a zero score for cycle 1, innings 1. Other unseen scopes return 404. A shortened final over counts as complete when the innings ends.
+
+`POST /api/matches/{id}/ask` accepts `{"question":"Who is the top scorer?"}` and returns `{"answer":"..."}`. Supported current-innings questions cover the score, joint top scorers, wickets, run rate and runs in a completed over. The model classifies intent and the server renders all facts and numbers from PostgreSQL. Unsupported phrasing, unsupported facts and requests for other scopes receive an explanatory refusal. Provider failures on supported questions return HTTP 503.

@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, BeforeValidator
 
+from .ask import MatchQuestion, answer_question
 from .auth import UserModel, get_current_admin, get_current_fan, get_current_user
 from .chat import ChatMessage, ChatRequest, post_message
 from .events import events_after
@@ -76,6 +77,11 @@ async def match_facts(
     conn=Depends(database),
 ) -> dict:
     return await get_match_facts(conn, match_id, cycle_id, innings)
+
+
+@app.post("/api/matches/{match_id}/ask")
+async def ask_match(match_id: str, body: MatchQuestion, conn=Depends(database)) -> dict[str, str]:
+    return {"answer": await answer_question(conn, match_id, body.question)}
 
 
 class BallRecord(BaseModel):

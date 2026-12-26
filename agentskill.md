@@ -360,6 +360,11 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - Added a single-snapshot facts endpoint for the live or selected stored cycle and innings. It returns scoring totals, tied top scorers, completed-over runs and a match-wide cursor. Unseen historical scopes return 404.
 - PostgreSQL command `python -m pytest -q backend/tests/test_facts.py backend/tests/test_scoring.py backend/tests/test_simulator.py`: **7 passed in 6.75s**. Covered empty, historical and current data, tied batter runs, extras, run rate, active overs and shortened final overs.
 
+### 27 December 2026 — Phase 27 Answer supported questions from stored match facts
+
+- Added the public ask endpoint. It scopes supported questions to the current innings, uses the model only for intent classification, and renders all figures from deterministic PostgreSQL facts. Unsupported questions are refused and provider failures return 503.
+- PostgreSQL command `python -m pytest -q backend/tests/test_ask.py backend/tests/test_facts.py backend/tests/test_chat.py`: **5 passed in 5.05s**. Verified supported facts, tied scorers, completed-over runs, unsupported requests, invalid model output and provider failure. The free OpenRouter Liquid model classified a synthetic top-scorer question in a separate smoke test.
+
 ### Update template
 
 - Date / phase:
