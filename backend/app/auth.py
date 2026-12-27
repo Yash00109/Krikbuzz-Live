@@ -1,7 +1,8 @@
 import hashlib
+import re
 from contextlib import aclosing
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
@@ -16,13 +17,17 @@ class UserModel(BaseModel):
 
 
 async def get_optional_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(HTTPBearer(auto_error=False)),
 ) -> UserModel | None:
-    """Extract and validate a bearer token; return the user or None if absent/malformed."""
-    if credentials is None:
+    """Allow anonymous access only when the Authorization header is absent."""
+    headers = request.headers.getlist("authorization")
+    if not headers:
         return None
-
-    token = credentials.credentials
+    token = credentials.credentials.lstrip(" ") if credentials else ""
+    # The issuer uses token_urlsafe(32), yielding 43 unpadded base64url characters.
+    if len(headers) != 1 or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
+        raise HTTPException(401, "Authentication required", headers={"WWW-Authenticate": "Bearer"})
     token_digest = hashlib.sha256(token.encode()).digest()
 
     async with aclosing(database()) as connections:

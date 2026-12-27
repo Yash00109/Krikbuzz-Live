@@ -12,6 +12,8 @@ The user has authorized a Git commit after each completed phase. Include the pha
 
 ## Project decisions (23 December 2026)
 
+Current replay status (27 December): the FastAPI application replays all persisted balls after the supplied sequence in order before live arrivals, verified locally in Phase 17. The separate Cloudflare POC retains 500 balls; replay beyond that window remains open for the POC. Production admin provisioning, hosted deployment, Neon connectivity and the public 50-client test remain open.
+
 - **₹0 hosting constraint:** The assessment must use a ₹0 hosting setup. Do not provision paid resources, upgrade plans, or add a payment method without asking me.
 - **Polished mobile-first UX:** Prioritize a polished, mobile-first UX alongside the mandatory backend requirements.
 - **Proposed alternative architecture (not verified):** Investigate Cloudflare Pages for the frontend, Cloudflare Python Workers and Durable Objects for the API/simulator/WebSockets, and Neon for PostgreSQL. Treat this as a proposed architecture, not a verified solution.
@@ -369,6 +371,17 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 
 - Added the React/TypeScript account interface, labelled fields, loading and error states, and local API origin configuration. The session token stays in memory until sign-out or page reload.
 - `npm --prefix frontend run build` passed. `node --test frontend/test/account.test.mjs` against Vite, real Uvicorn, Chrome and local PostgreSQL: **1 passed** at a 390 px viewport. Verified signup, sign-out, bad password feedback and login. The signup, login and auth PostgreSQL regression command reported **3 passed in 5.73s**.
+
+### 27 December 2026 — Phase 7 bearer and role enforcement recheck
+
+- The current checkout at `ae69bbd` already contains protected application routes. Kept the established dependency names used by those routes. Updated `backend/app/auth.py` to reject duplicate Authorization headers and malformed credentials before database lookup. Valid sessions still resolve the user's current database role and only public identity fields. Added HTTP regression cases in `backend/tests/test_authorization.py`.
+- Local setup: `docker compose up -d --wait db` initially failed because the Docker engine was stopped. `docker desktop start` and a second `docker compose up -d --wait db` started the healthy local service. An initial suite run encountered import errors after the workspace advanced to the later checkout. Restoring its established auth interfaces resolved collection.
+- Verified on a fresh uniquely named PostgreSQL test database using migrations 001–010 in filename order. Set `TEST_DATABASE_URL` to that database and ran `python -m pytest -q -rs backend/tests`: **44 passed, 1 skipped in 20.77s**. The optional live test at `backend/tests/test_live.py:165` has a separate opt-in requirement. The test database was removed afterward.
+- Checked anonymous, malformed, duplicate, unknown and expired credentials (401 with a Bearer challenge), a fan attempting admin access with spoofed fields (403), and demotion taking effect on an already-issued session. Existing PostgreSQL HTTP tests exercised admin success and fan denial on the real simulate route, fan success and admin denial on predictions, public identity fields, and rejection of a role supplied during signup.
+- Production admin provisioning remains pending. Tests promoted only disposable fixtures using a database connection. Verify account ownership and revoke existing sessions when granting admin rights; the current live role lookup would otherwise elevate existing sessions too. Hosted TLS, bearer-secret redaction and login rate limiting still require review.
+- Phase 4 remains open for replay beyond the POC retention window, hosted deployment, Neon connectivity and the public 50-client test. No commit or paid resources were created.
+
+- Before committing the auth hardening, reran `python -m pytest -q backend/tests/test_authorization.py backend/tests/test_auth.py backend/tests/test_signup.py backend/tests/test_login.py` on a fresh local PostgreSQL database migrated through 010: **12 passed in 3.84s**.
 
 ### Update template
 
