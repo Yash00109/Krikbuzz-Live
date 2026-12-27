@@ -388,6 +388,12 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 - Added a mobile scorecard for demo match facts with cycle, innings, runs, wickets, legal-ball overs and run rate. Polls are serialized. On failure the card retains the last score, labels the interruption and retries.
 - `npm.cmd --prefix frontend run build` passed. `node --test frontend/test/scorecard.test.mjs` against Chrome, Uvicorn and disposable PostgreSQL passed (1 test, 8.98s). Compared the displayed score to a real facts response, forced an HTTP outage, verified stale-score retention and restored the connection.
 
+### 27 December 2026 — Phase 30 ball-by-ball feed
+
+- Added a public demo feed with separate contiguous ball and event cursors. Reconnect requests resume both streams; a sequence gap triggers replay from the last accepted ball. The view keeps the newest 50 deliveries and applies commentary updates by sequence. FastAPI retains the full persisted ball history. The display limit and the separate Cloudflare POC retention policy do not truncate that history.
+- `npm.cmd --prefix frontend run build` passed. With a disposable migrated PostgreSQL database, `node --test --test-concurrency=1 frontend/test/feed.test.mjs frontend/test/scorecard.test.mjs frontend/test/account.test.mjs` passed all four Chrome tests (24.33s). A real socket delivery matched HTTP history. Controlled WebSocket frames verified gap recovery, duplicate suppression, both reconnect cursors and a delayed commentary update. The temporary database was removed.
+- Public deployment, Neon connectivity, the public 50-client test and production admin provisioning remain open. The next core phase is Phase 31, prediction UI.
+
 ### Update template
 
 - Date / phase:

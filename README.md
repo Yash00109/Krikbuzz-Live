@@ -1,12 +1,12 @@
 # Krikbuzz Live
 
-A live cricket match centre for the full-stack assessment. The FastAPI backend runs the `demo` match, persists sequenced deliveries in PostgreSQL, streams and replays them over WebSocket, and accepts and settles fan predictions. It also provides health, authentication, match listing and an admin delivery trigger. The React/TypeScript client and public deployment are pending.
+A live cricket match centre for the full-stack assessment. The FastAPI backend runs the `demo` match, persists sequenced deliveries in PostgreSQL, streams and replays them over WebSocket, and accepts and settles fan predictions. The React client supports signup, login, a live scorecard and a reconnecting ball-by-ball feed with commentary. Public deployment is pending.
 
 ## Structure
 
 - `backend/app/` — FastAPI application.
 - `backend/tests/` — backend contract tests.
-- `frontend/src/` — reserved for the web client.
+- `frontend/src/` — React/TypeScript web client. Run `npm --prefix frontend ci` and `npm --prefix frontend run dev` from the project root with the local API running.
 - `docs/` — Phase 0 contract, assumptions and verification checklist.
 
 ## Run and test the health endpoint

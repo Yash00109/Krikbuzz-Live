@@ -38,3 +38,14 @@ button:disabled { cursor: wait; opacity: 0.65; }
 .metrics { display: flex; gap: 2rem; margin-bottom: 0; }
 .metrics dt { color: #d2e1d8; }
 .metrics dd { margin: 0; font-weight: 700; }
+.feed-header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.feed-header h2 { margin-bottom: 0; }
+.feed-header span, .ball-meta { color: #495e51; font-size: .875rem; }
+.feed ol { list-style: none; padding: 0; margin-bottom: 0; }
+.feed li { border-top: 1px solid #d8dfd3; padding: .85rem 0; overflow-wrap: anywhere; }
+.feed li p { margin: .3rem 0 0; }
+@media (min-width: 760px) {
+  .layout { grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); }
+  .account { grid-column: 2; grid-row: 1 / span 2; }
+  .feed { grid-column: 1; }
+}
