@@ -383,6 +383,11 @@ python -c "import os,pytest; from dotenv import dotenv_values; os.environ['TEST_
 
 - Before committing the auth hardening, reran `python -m pytest -q backend/tests/test_authorization.py backend/tests/test_auth.py backend/tests/test_signup.py backend/tests/test_login.py` on a fresh local PostgreSQL database migrated through 010: **12 passed in 3.84s**.
 
+### 27 December 2026 — Phase 29 live scorecard
+
+- Added a mobile scorecard for demo match facts with cycle, innings, runs, wickets, legal-ball overs and run rate. Polls are serialized. On failure the card retains the last score, labels the interruption and retries.
+- `npm.cmd --prefix frontend run build` passed. `node --test frontend/test/scorecard.test.mjs` against Chrome, Uvicorn and disposable PostgreSQL passed (1 test, 8.98s). Compared the displayed score to a real facts response, forced an HTTP outage, verified stale-score retention and restored the connection.
+
 ### Update template
 
 - Date / phase:

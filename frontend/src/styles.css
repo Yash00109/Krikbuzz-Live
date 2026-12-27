@@ -30,3 +30,11 @@ button:disabled { cursor: wait; opacity: 0.65; }
 .profile-name { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
 .account .muted { margin: 0.2rem 0 1rem; overflow-wrap: anywhere; }
 .error { margin: 0; color: #852126; }
+.scorecard { background: #164332; color: #fff; }
+.score-header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.score-header h2, .scorecard p { margin: 0; }
+.score-header [role=status] { color: #d5ec9d; }
+.total { display: block; font-size: clamp(3rem, 9vw, 5rem); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.metrics { display: flex; gap: 2rem; margin-bottom: 0; }
+.metrics dt { color: #d2e1d8; }
+.metrics dd { margin: 0; font-weight: 700; }
